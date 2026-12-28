@@ -787,7 +787,7 @@ impl Bench {
             ..Default::default()
         };
         let on = services.machine.clone().list(asked).await?.into_inner();
-        drop(on);
+        ensure!(on.machines.is_empty(), "a worker is told: {on:?}");
         let mut access = services.access.clone();
         answers += &format!("{:?}", access.me(access::MeRequest {}).await?);
         answers += &format!("{:?}", access.list_keys(access::ListKeysRequest::default()).await?);
