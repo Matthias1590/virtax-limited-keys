@@ -94,12 +94,19 @@ jobs:
       - run: chmod +x ours/* && FORKD=ours/forkd real/up ours
       - name: Forks
         run: real/forks ours
-      - if: failure()
-        run: sudo tail -n 60 /var/lib/virtax/services/host/forkd/log
       - name: Prove
         run: |
           . ~/virtax-real/env
           export VIRTAX_API VIRTAX_API_KEY
           RESTART="sudo systemctl reset-failed virtax-control; sudo systemctl restart virtax-control" ours/limited-key-proof 10
       - if: always()
-        run: sudo journalctl -u 'virtax-*' --no-pager | tail -150
+        run: |
+          sudo journalctl -u 'virtax-*' -o short-precise --no-pager > journal
+          sudo cp /var/lib/virtax/services/host/forkd/log forkd.log && sudo chmod a+r forkd.log
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs
+          path: |
+            journal
+            forkd.log

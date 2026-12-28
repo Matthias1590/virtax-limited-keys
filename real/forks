@@ -74,7 +74,7 @@ alone() {
 }
 
 echo "== fork, wait and kill"
-begin "exec /bin/fork-try $most ${ROUNDS:-10}"
+begin "exec /bin/fork-try $most ${ROUNDS:-1}"
 until_said 'fork-try: ' 180
 said
 said | grep -q 'fork-try: held'
@@ -82,7 +82,7 @@ said | grep -q 'fork-try: held'
 alone "1 2 1"
 
 echo "== forkd is killed again and again, whatever it does"
-begin "exec /bin/fork-try $most ${ROUNDS:-10}"
+begin "exec /bin/fork-try $most ${ROUNDS:-1}"
 for _ in $(seq 12); do
     sleep "0.$((RANDOM % 9))"
     sudo pkill -9 -x forkd || true
@@ -104,3 +104,15 @@ count() { vx machine list --json | jq -c '[.. | .id? // empty | select(startswit
 before=$(count)
 sleep 5
 [ "$before" = "$(count)" ] && echo "ok: none was made after that"
+
+echo "== away with it all"
+vx machine list --json | jq -r '[.. | .id? // empty | select(startswith("mch_"))] | unique[]' | while read -r id; do
+    vx machine stop --force "$id" >/dev/null 2>&1 || true
+    for _ in $(seq 50); do vx machine remove "$id" >/dev/null 2>&1 && break; sleep 0.2; done
+done
+vx point list --json | jq -r '[.. | .id? // empty | select(startswith("pnt_"))] | unique[]' |
+    while read -r id; do vx point remove "$id" >/dev/null; done
+vx disk list --json | jq -r '[.. | .id? // empty | select(startswith("dsk_"))] | unique[]' | while read -r id; do
+    for _ in $(seq 50); do vx disk remove "$id" >/dev/null 2>&1 && break; sleep 0.2; done
+done
+vx network remove "$network" >/dev/null

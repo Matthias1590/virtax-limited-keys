@@ -506,6 +506,7 @@ impl Family {
     /// Ends `copy` and every machine made from it, and removes them and all
     /// they had.
     pub async fn ended(&self, copy: &Placed) -> Result<(), Status> {
+        let began = Instant::now();
         // From here on none of them makes another, whoever asks and whatever
         // was asked already: what there is now is all there will be.
         if let Some(key) = label(copy, KEY) {
@@ -519,6 +520,7 @@ impl Family {
             stops.spawn(async move { _ = family.stopped(&machine).await });
         }
         while stops.join_next().await.is_some() {}
+        let stopped = began.elapsed();
         // The nearest last: should this be cut short, the rest is still found
         // from it.
         for machine in &family {
@@ -526,10 +528,22 @@ impl Family {
                 self.machine_gone(machine).await?;
             }
         }
+        let removed = began.elapsed();
         let ids: HashSet<String> = family.iter().map(|machine| machine.id.clone()).collect();
         self.points_gone(&ids).await?;
         self.strays_gone(&ids).await?;
-        self.machine_gone(copy).await
+        let strays = began.elapsed();
+        self.machine_gone(copy).await?;
+        println!(
+            "{}: ended with {} made from it; stopped after {} ms, those removed after {}, what they left after {}, all after {}",
+            copy.id,
+            family.len().saturating_sub(1),
+            stopped.as_millis(),
+            removed.as_millis(),
+            strays.as_millis(),
+            began.elapsed().as_millis()
+        );
+        Ok(())
     }
 
     /// `caller` leaves `word` for the machine it is a copy of.
