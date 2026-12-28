@@ -286,6 +286,27 @@ impl Forkd {
         }
     }
 
+    /// Waits until the copy `machine` first ran, or never will.
+    async fn begun(&self, api: &Services, machine: &str) {
+        let began = Instant::now();
+        while began.elapsed() < Duration::from_secs(60) {
+            let get = machine::GetRequest {
+                machine: machine.to_owned(),
+            };
+            match api.machine.clone().get(get).await {
+                Ok(found) => {
+                    let found = found.into_inner();
+                    if over(&found) || found.phase() != model::Phase::Stopped {
+                        return;
+                    }
+                }
+                Err(status) if status.code() == Code::NotFound => return,
+                Err(_) => {}
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }
+
     /// Copies `of`: captures it once, and starts each copy from that.
     async fn fork(
         self: &Arc<Self>,
@@ -349,10 +370,15 @@ impl Forkd {
                 .map(|why| format!("; {}", why.message()))
                 .unwrap_or_default()
         );
-        // The copies have what it held; nobody else was told of it.
+        // Once they run the copies have what it held, and nobody else was
+        // told of it.
         let forkd = Arc::clone(self);
+        let copies = made.clone();
         let (id, frozen) = (captured.id.clone(), captured.disks.clone());
         tokio::spawn(async move {
+            for copy in &copies {
+                forkd.begun(&api, copy).await;
+            }
             forkd.point_removed(&api, &id).await;
             for disk in frozen {
                 forkd.disk_removed(&api, &disk.disk).await;
@@ -552,7 +578,10 @@ impl Forkd {
                         let said = label(&copy, SAID).unwrap_or_default();
                         (StatusCode::OK, format!("{how}\n{said}"))
                     }
-                    None => (StatusCode::OK, String::from("stopped")),
+                    None => {
+                        let why = copy.called_off.map(|off| off.why).unwrap_or_default();
+                        (StatusCode::OK, format!("never ran\n{why}"))
+                    }
                 },
             },
             (&Method::POST, "/reap") => {
