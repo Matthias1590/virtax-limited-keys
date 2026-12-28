@@ -113,6 +113,7 @@ impl Service for Api {
 
     async fn copy(&self, request: Request<CopyRequest>) -> Result<Response<Disk>, Status> {
         crate::given::Given::given(request.get_ref())?;
+        self.reached_disk(&request.get_ref().disk)?;
         copied(self, request.into_inner()).await.map(Response::new)
     }
 
@@ -160,18 +161,23 @@ impl Service for Api {
     async fn get(&self, request: Request<GetRequest>) -> Result<Response<Disk>, Status> {
         let request = request.into_inner();
         crate::given::Given::given(&request)?;
+        self.reached_disk(&request.disk)?;
         got(&self.state(), &request.disk).map(Response::new)
     }
 
     async fn list(&self, request: Request<ListRequest>) -> Result<Response<ListAnswer>, Status> {
         let request = request.into_inner();
-        let disks = listed(&self.state(), &request);
+        let state = self.state();
+        let reached = crate::limited::Reached::of(&state);
+        let mut disks = listed(&state, &request);
+        disks.retain(|disk| reached.disk(&disk.id));
         Ok(Response::new(ListAnswer { disks }))
     }
 
     async fn update(&self, request: Request<UpdateRequest>) -> Result<Response<Disk>, Status> {
         let request = request.into_inner();
         crate::given::Given::given(&request)?;
+        self.reached_disk(&request.disk)?;
         let disk: Disk = self
             .propose(Change::UpdateDisk(UpdateDisk {
                 disk: request.disk,
@@ -184,6 +190,7 @@ impl Service for Api {
     async fn ready(&self, request: Request<ReadyRequest>) -> Result<Response<Disk>, Status> {
         let request = request.into_inner();
         crate::given::Given::given(&request)?;
+        self.reached_disk(&request.disk)?;
         let id = request.disk;
         self.cluster
             .repository()
@@ -199,6 +206,7 @@ impl Service for Api {
     ) -> Result<Response<RemoveAnswer>, Status> {
         let request = request.into_inner();
         crate::given::Given::given(&request)?;
+        self.reached_disk(&request.disk)?;
         if let Some(refusal) = virtax_cluster::apply::held_for_another(&self.state(), &request.disk)
         {
             return Err(crate::failure::refused(&refusal));

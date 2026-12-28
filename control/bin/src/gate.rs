@@ -32,6 +32,8 @@ pub enum With {
 pub struct Caller {
     pub person: String,
     pub with: With,
+    /// Whether it is a key with limits (`crate::limited`).
+    pub limited: bool,
 }
 
 pub fn hash(proof: &str) -> Vec<u8> {
@@ -58,6 +60,7 @@ pub fn caller(state: &State, proof: Option<&str>) -> Option<Caller> {
                 .map(|person| person.id.clone())
                 .unwrap_or_default(),
             with: With::Session(hashed),
+            limited: false,
         });
     }
     state
@@ -70,6 +73,7 @@ pub fn caller(state: &State, proof: Option<&str>) -> Option<Caller> {
         .map(|key| Caller {
             person: key.of.clone(),
             with: With::Key(key.id.clone()),
+            limited: key.limits.is_some(),
         })
 }
 
@@ -96,11 +100,13 @@ type StateOf =
 #[derive(Clone)]
 pub struct Gate {
     state: StateOf,
+    watch: crate::limited::Watch,
 }
 
 impl Gate {
     pub fn new(api: Api) -> Self {
         Self {
+            watch: crate::limited::watch(api.clone()),
             state: std::sync::Arc::new(move || api.state()),
         }
     }
@@ -134,7 +140,10 @@ where
     S: Service<http::Request<B>, Response = http::Response<ResBody>> + Clone + Send + 'static,
     S::Future: Send + 'static,
     B: Send + 'static,
-    ResBody: From<tonic::body::Body> + Send + 'static,
+    ResBody: From<tonic::body::Body>
+        + tonic::codegen::Body<Data = tonic::codegen::Bytes, Error = tonic::Status>
+        + Send
+        + 'static,
 {
     type Response = S::Response;
     type Error = S::Error;
@@ -154,6 +163,17 @@ where
             .filter(|proof| !proof.is_empty())
             .map(str::to_owned);
         let found = caller(&(self.gate.state)(), proof.as_deref());
+        // What needs no proof does the same for everyone, whatever they show.
+        let limited = found.as_ref().filter(|_| !open).and_then(limited);
+        if let Some(key) = &limited
+            && !crate::limited::LET_IN.contains(&request.uri().path())
+        {
+            let refused = refused(
+                request.uri().path(),
+                &crate::limited::not_for(key, request.uri().path()),
+            );
+            return Box::pin(async move { Ok(refused) });
+        }
         match found {
             Some(caller) => {
                 request.extensions_mut().insert(caller);
@@ -163,22 +183,49 @@ where
             }
             None if open => {}
             None => {
-                virtax_program::telemetry::grpc::record_server_metrics(
-                    virtax_program::telemetry::grpc::Rpc::recognise(
-                        virtax_control_api::METHODS,
-                        request.uri().path(),
-                    ),
-                    tonic::Code::PermissionDenied as i32,
-                    0.0,
-                );
-                let refused = unproven().into_http().map(ResBody::from);
+                let refused = refused(request.uri().path(), &unproven());
                 return Box::pin(async move { Ok(refused) });
             }
         }
         let mut inner = self.inner.clone();
         std::mem::swap(&mut inner, &mut self.inner);
-        Box::pin(inner.call(request))
+        match limited {
+            None => Box::pin(inner.call(request)),
+            Some(key) => {
+                let ended = (self.gate.watch)(key.clone());
+                Box::pin(crate::limited::with(key, async move {
+                    let answer = inner.call(request).await?;
+                    Ok(answer.map(|body| {
+                        ResBody::from(tonic::body::Body::new(crate::limited::Until::new(
+                            body, ended,
+                        )))
+                    }))
+                }))
+            }
+        }
     }
+}
+
+/// The limited key `caller` calls with, if it does.
+fn limited(caller: &Caller) -> Option<String> {
+    match &caller.with {
+        With::Key(key) if caller.limited => Some(key.clone()),
+        With::Key(_) | With::Session(_) => None,
+    }
+}
+
+/// The answer to a call of `path` refused here with `why`, counted as every
+/// call answered is.
+fn refused<ResBody: From<tonic::body::Body>>(
+    path: &str,
+    why: &tonic::Status,
+) -> http::Response<ResBody> {
+    virtax_program::telemetry::grpc::record_server_metrics(
+        virtax_program::telemetry::grpc::Rpc::recognise(virtax_control_api::METHODS, path),
+        why.code() as i32,
+        0.0,
+    );
+    why.clone().into_http().map(ResBody::from)
 }
 
 #[cfg(test)]
@@ -191,6 +238,7 @@ mod tests {
 
     fn gate() -> Gate {
         Gate {
+            watch: Arc::new(|_| Box::pin(std::future::pending())),
             state: Arc::new(|| {
                 let mut state = State::default();
                 let Ok(_) = state.put::<Sessions>(KeptSession {

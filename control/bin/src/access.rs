@@ -639,14 +639,27 @@ impl Service for Api {
         request: Request<CreateKeyRequest>,
     ) -> Result<Response<CreateKeyAnswer>, Status> {
         let caller = gate::of(&request)?;
-        let person = person_caller(&caller)?.to_owned();
         let request = request.into_inner();
+        // A key makes only keys with limits, under itself: they are revoked
+        // with it, so none gets past its own end.
+        let parent = match &caller.with {
+            With::Session(_) => None,
+            With::Key(_) if request.limits.is_none() => return Err(needs_person()),
+            With::Key(key) => Some(key.clone()),
+        };
+        if request.limits.is_some() {
+            let state = self.state();
+            if !virtax_cluster::rules::fourteenth(&state) {
+                return Err(self.rules_not_agreed(&state, virtax_cluster::rules::FOURTEENTH));
+            }
+        }
         let secret = secret("vxk")?;
         let key: ApiKey = self
             .propose(Change::CreateKey(CreateKey {
                 limits: request.limits,
                 id: new_id(Kind::Key)?,
-                of: person,
+                of: caller.person,
+                parent,
                 made: Some(now()),
                 expires: request.expires,
                 described: request.described,
@@ -662,8 +675,11 @@ impl Service for Api {
     async fn get_key(&self, request: Request<GetKeyRequest>) -> Result<Response<ApiKey>, Status> {
         let caller = gate::of(&request)?;
         crate::given::Given::given(request.get_ref())?;
-        self.key(&caller.person, &request.into_inner().key)
-            .map(Response::new)
+        let id = request.into_inner().key;
+        if !crate::limited::sees_key(&self.state(), &id) {
+            return Err(no_such_key(&id));
+        }
+        self.key(&caller.person, &id).map(Response::new)
     }
 
     async fn list_keys(
@@ -682,6 +698,7 @@ impl Service for Api {
             .into_iter()
             .filter_map(|kept| kept.key.clone())
             .filter(|key| matches(key, matching.as_ref()))
+            .filter(|key| crate::limited::sees_key(&state, &key.id))
             .collect();
         Ok(Response::new(ListKeysAnswer { keys }))
     }
@@ -708,12 +725,21 @@ impl Service for Api {
         request: Request<RevokeKeyRequest>,
     ) -> Result<Response<RevokeKeyAnswer>, Status> {
         let caller = gate::of(&request)?;
-        let person = person_caller(&caller)?.to_owned();
         crate::given::Given::given(request.get_ref())?;
+        // A key revokes the keys under it and no other.
+        if let With::Key(key) = &caller.with
+            && !virtax_cluster::apply::limited::under(&self.state(), key)
+                .contains(&request.get_ref().key)
+        {
+            return Err(match caller.limited {
+                true => no_such_key(&request.get_ref().key),
+                false => needs_person(),
+            });
+        }
         let revoked: Revoked = self
             .propose(Change::RevokeKey(RevokeKey {
                 key: request.into_inner().key,
-                of: person,
+                of: caller.person,
             }))
             .await?;
         Ok(Response::new(RevokeKeyAnswer {

@@ -1689,6 +1689,8 @@ impl Log {
                 let id = self.another(KEYS);
                 let described = self.described();
                 self.push(C::CreateKey(proto::CreateKey {
+                    limits: None,
+                    parent: None,
                     id: format!("k{id}"),
                     of: person,
                     made: self.time(),
@@ -3986,6 +3988,8 @@ impl Log {
             described: None,
         }));
         self.push(C::CreateKey(proto::CreateKey {
+            limits: None,
+            parent: None,
             id: disk,
             of: String::from("person0"),
             made: self.time(),

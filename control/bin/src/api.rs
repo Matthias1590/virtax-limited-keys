@@ -65,7 +65,7 @@ impl Api {
             .cluster
             .proposer()
             .propose(Change {
-                change: Some(change),
+                change: Some(crate::limited::asked(change)),
             })
             .await
             .map_err(|error| failure::not_proposed(&error))?;

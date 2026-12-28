@@ -33,6 +33,8 @@ fn key() -> cluster::ApiKey {
         name: "ci".into(),
         labels: [("a".to_owned(), "b".to_owned())].into(),
         tags: vec!["t".into()],
+        limits: None,
+        parent: None,
     }
 }
 

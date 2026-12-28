@@ -309,6 +309,9 @@ impl Api {
         ),
         Status,
     > {
+        // Everything that goes inside a machine, or to its console, goes
+        // this way.
+        self.reached_machine(machine)?;
         let state = self.state();
         let placed = state
             .table::<virtax_cluster::state::Machines>()

@@ -12,7 +12,7 @@ use crate::api::Api;
 use crate::failure;
 use crate::things::matches;
 
-fn no_such_point(point: &str) -> Status {
+pub fn no_such_point(point: &str) -> Status {
     failure::failure(
         tonic::Code::NotFound,
         "no such point",
@@ -78,13 +78,17 @@ impl Service for Api {
     async fn get(&self, request: Request<GetRequest>) -> Result<Response<Point>, Status> {
         let request = request.into_inner();
         crate::given::Given::given(&request)?;
+        self.reached_point(&request.point)?;
         got(&self.state(), &request.point).map(crate::answered::answer)
     }
 
     async fn list(&self, request: Request<ListRequest>) -> Result<Response<ListAnswer>, Status> {
         let request = request.into_inner();
         crate::given::Given::given(&request)?;
-        let ListAnswer { points } = listed(&self.state(), &request);
+        let state = self.state();
+        let reached = crate::limited::Reached::of(&state);
+        let ListAnswer { mut points } = listed(&state, &request);
+        points.retain(|point| reached.point(&point.id));
         Ok(Response::new(ListAnswer {
             points: points.into_iter().map(Answered::answered).collect(),
         }))
@@ -93,6 +97,7 @@ impl Service for Api {
     async fn update(&self, request: Request<UpdateRequest>) -> Result<Response<Point>, Status> {
         let request = request.into_inner();
         crate::given::Given::given(&request)?;
+        self.reached_point(&request.point)?;
         let point: Point = self
             .propose(Change::UpdatePoint(UpdatePoint {
                 point: request.point,
@@ -139,6 +144,7 @@ impl Service for Api {
 
     async fn ready(&self, request: Request<ReadyRequest>) -> Result<Response<Point>, Status> {
         crate::given::Given::given(request.get_ref())?;
+        self.reached_point(&request.get_ref().point)?;
         let id = request.into_inner().point;
         self.cluster
             .repository()
@@ -154,6 +160,7 @@ impl Service for Api {
     ) -> Result<Response<RemoveAnswer>, Status> {
         let request = request.into_inner();
         crate::given::Given::given(&request)?;
+        self.reached_point(&request.point)?;
         self.propose::<Removed>(Change::RemovePoint(RemovePoint {
             point: request.point,
         }))

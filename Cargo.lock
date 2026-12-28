@@ -5662,6 +5662,7 @@ dependencies = [
  "getrandom 0.4.3",
  "hickory-proto",
  "http",
+ "http-body",
  "http-body-util",
  "instant-acme",
  "libc",
@@ -6080,6 +6081,23 @@ dependencies = [
  "url",
  "virtax-guest-program",
  "x509-parser",
+]
+
+[[package]]
+name = "virtax-real"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "prost",
+ "prost-types",
+ "tokio",
+ "tokio-stream",
+ "tonic",
+ "tonic-prost",
+ "virtax-client",
+ "virtax-cluster-proto",
+ "virtax-control-api",
+ "virtax-machine",
 ]
 
 [[package]]

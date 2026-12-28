@@ -290,9 +290,12 @@ fn allowed(state: &State, key: &str, reach: &Reach, change: &Change) -> Result<(
             machine(&change.machine)?;
             anywhere(&change.on)
         }
+        Change::StartMachine(change) => {
+            machine(&change.machine)?;
+            anywhere(&change.on)
+        }
         Change::UpdateMachine(change) => machine(&change.machine),
         Change::RemoveMachine(change) => machine(&change.machine),
-        Change::StartMachine(change) => machine(&change.machine),
         Change::StopMachine(change) => machine(&change.machine),
         Change::PauseMachine(change) => machine(&change.machine),
         Change::ResumeMachine(change) => machine(&change.machine),
@@ -425,7 +428,10 @@ pub(super) fn by_key(state: &mut State, by: proto::ByKey) -> Applied {
     let before = takes_more(&change).then(|| state.copy_noting());
     let parent = matches!(change, Change::CreateKey(_));
     let answer = match change {
-        Change::CreateKey(change) => super::create_key_under(state, change, Some(key.clone())),
+        Change::CreateKey(mut change) => {
+            change.parent = Some(key.clone());
+            super::applied(state, Change::CreateKey(change))
+        }
         change => super::applied(state, change),
     }?;
     if parent {

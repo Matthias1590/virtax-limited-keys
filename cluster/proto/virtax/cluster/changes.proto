@@ -401,6 +401,8 @@ message CreateKey {
   bytes hash = 6;
   // From rules 14.
   optional KeyLimits limits = 7;
+  // From rules 14: the key it was made with, which it goes with.
+  optional string parent = 8;
 }
 
 message UpdateKey {

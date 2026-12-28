@@ -1,7 +1,7 @@
 use clap::{Args, Subcommand};
 use serde_json::Value;
 use virtax_client::Api;
-use virtax_cluster_proto::ApiKey;
+use virtax_cluster_proto::{ApiKey, KeyLimits};
 use virtax_control_api::access::{self as api, me_answer};
 
 use crate::Ran;
@@ -11,7 +11,7 @@ use crate::completion::{self, Thing};
 use crate::cx::Cx;
 use crate::failure::Failure;
 use crate::json;
-use crate::out::{Item, Status, Table, View};
+use crate::out::{Item, Shown, Status, Table, View};
 use crate::shown;
 use crate::storage::{about, described, matching, named, redescribed};
 use crate::words::{self, Describe, Filter, Redescribe};
@@ -191,8 +191,28 @@ fn key_item(key: &ApiKey) -> View {
         ("Expires", expires(key).into()),
         ("Used", moment(key.used.as_ref()).map(shown::when).into()),
     ];
+    fields.extend(limits(key));
     fields.extend(about(&key.labels, &key.tags));
     View::Item(Item { fields })
+}
+
+/// What a key with limits is held to; nothing for one without.
+fn limits(key: &ApiKey) -> Vec<(&'static str, Shown)> {
+    let Some(limits) = &key.limits else {
+        return Vec::new();
+    };
+    let mut fields = vec![
+        ("Machines at most", limits.machines.to_string().into()),
+        ("Processors at most", limits.cpus.to_string().into()),
+        ("Memory at most", shown::bytes(limits.memory).into()),
+        ("Storage at most", shown::bytes(limits.storage).into()),
+        ("From points", limits.points.clone().into()),
+        ("On networks", limits.networks.clone().into()),
+    ];
+    if let Some(parent) = &key.parent {
+        fields.push(("Made with", parent.as_str().into()));
+    }
+    fields
 }
 
 fn made_item(made: &api::CreateKeyAnswer) -> View {
@@ -203,6 +223,7 @@ fn made_item(made: &api::CreateKeyAnswer) -> View {
         ("Name", named(&key.name)),
         ("Expires", expires(&key).into()),
     ];
+    fields.extend(limits(&key));
     fields.extend(about(&key.labels, &key.tags));
     View::Item(Item { fields })
 }
@@ -236,6 +257,72 @@ pub struct KeyCreate {
         help = "when the key stops working by itself, such as 90d or 2027-01-01T00:00:00Z; never, unless given"
     )]
     expires: Option<jiff::Timestamp>,
+    #[command(flatten)]
+    limits: KeyLimitsGiven,
+}
+
+/// The limits of a key: any one of them given makes it a key with limits,
+/// and those left out are nothing.
+#[derive(Args)]
+#[command(next_help_heading = "Limits (with any of them, the key sees and changes only what is made with it)")]
+pub struct KeyLimitsGiven {
+    #[arg(
+        long = "from-point",
+        help = "a point it may start machines from; give it once for each"
+    )]
+    points: Vec<String>,
+    #[arg(
+        long = "network",
+        help = "a network its machines may be on; give it once for each"
+    )]
+    networks: Vec<String>,
+    #[arg(
+        long,
+        help = "the most machines it may have at once; 1 when only other limits are given"
+    )]
+    machines: Option<u32>,
+    #[arg(
+        long,
+        help = "the most processors its machines may have together; one for each machine, unless given"
+    )]
+    cpus: Option<u32>,
+    #[arg(
+        long,
+        value_parser = words::size,
+        help = "the most memory its machines may have together, such as 8G; 1G for each machine, unless given"
+    )]
+    memory: Option<u64>,
+    #[arg(
+        long,
+        value_parser = words::size,
+        help = "the most its disks and the memory of its points may come to, such as 100G; 20G for each machine, unless given"
+    )]
+    storage: Option<u64>,
+}
+
+impl KeyLimitsGiven {
+    fn limits(self) -> Option<KeyLimits> {
+        const GIB: u64 = 1 << 30;
+        let given = !self.points.is_empty()
+            || !self.networks.is_empty()
+            || self.machines.is_some()
+            || self.cpus.is_some()
+            || self.memory.is_some()
+            || self.storage.is_some();
+        let machines = self.machines.unwrap_or(1);
+        given.then(|| KeyLimits {
+            points: self.points,
+            networks: self.networks,
+            machines,
+            cpus: self.cpus.unwrap_or(machines),
+            memory: self
+                .memory
+                .unwrap_or(GIB.saturating_mul(u64::from(machines))),
+            storage: self
+                .storage
+                .unwrap_or((20 * GIB).saturating_mul(u64::from(machines))),
+        })
+    }
 }
 
 #[derive(Args)]
@@ -284,6 +371,7 @@ impl Key {
                 let request = api::CreateKeyRequest {
                     expires: command.expires.map(timestamp),
                     described: Some(described(command.describe)),
+                    limits: command.limits.limits(),
                 };
                 let made = control.create_key(request).await?.into_inner();
                 out.status(Status::Warning, SHOWN_ONCE);

@@ -33,6 +33,7 @@ mod issue;
 mod issuer;
 mod judged;
 mod license;
+mod limited;
 mod limits;
 mod machine;
 #[cfg(test)]

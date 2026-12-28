@@ -136,6 +136,7 @@ impl Api {
     }
 
     fn machine(&self, id: &str) -> Result<Placed, Status> {
+        self.reached_machine(id)?;
         self.state()
             .table::<virtax_cluster::state::Machines>()
             .get(&String::from(id))
@@ -564,6 +565,7 @@ impl Service for Api {
         let request = request.into_inner();
         crate::given::Given::given(&request)?;
         let kinds = kinds(&request.devices);
+        reached_to_start(&self.reached(), request.start.as_ref(), &kinds)?;
         let state = self.state();
         crate::limits::devices(&request.devices)?;
         if let Some(start::From::Oci(oci)) =
@@ -634,15 +636,20 @@ impl Service for Api {
     async fn list(&self, request: Request<ListRequest>) -> Result<Response<ListAnswer>, Status> {
         let request = request.into_inner();
         crate::given::Given::given(&request)?;
-        let machines = listed(&self.state(), &request);
+        let state = self.state();
+        let reached = crate::limited::Reached::of(&state);
+        let machines = listed(&state, &request)
+            .into_iter()
+            .filter(|machine| reached.machine(&machine.id));
         Ok(Response::new(ListAnswer {
-            machines: machines.into_iter().map(Answered::answered).collect(),
+            machines: machines.map(Answered::answered).collect(),
         }))
     }
 
     async fn update(&self, request: Request<UpdateRequest>) -> Result<Response<Placed>, Status> {
         let request = request.into_inner();
         crate::given::Given::given(&request)?;
+        self.reached_machine(&request.machine)?;
         self.propose(Change::UpdateMachine(UpdateMachine {
             machine: request.machine,
             described: request.described,
@@ -657,6 +664,7 @@ impl Service for Api {
     ) -> Result<Response<RemoveAnswer>, Status> {
         let request = request.into_inner();
         crate::given::Given::given(&request)?;
+        self.reached_machine(&request.machine)?;
         let repository = self.cluster.repository();
         let watching = Watching::start(repository);
         let (at, removed) = self
@@ -673,6 +681,7 @@ impl Service for Api {
 
     async fn start(&self, request: Request<StartRequest>) -> Result<Response<Wanted>, Status> {
         crate::given::Given::given(request.get_ref())?;
+        self.reached_machine(&request.get_ref().machine)?;
         started(self, request.into_inner().machine)
             .await
             .map(Response::new)
@@ -681,6 +690,7 @@ impl Service for Api {
     async fn stop(&self, request: Request<StopRequest>) -> Result<Response<Wanted>, Status> {
         let request = request.into_inner();
         crate::given::Given::given(&request)?;
+        self.reached_machine(&request.machine)?;
         self.propose(Change::StopMachine(StopMachine {
             machine: request.machine,
             force: request.force.unwrap_or(false),
@@ -692,6 +702,7 @@ impl Service for Api {
 
     async fn pause(&self, request: Request<PauseRequest>) -> Result<Response<Wanted>, Status> {
         crate::given::Given::given(request.get_ref())?;
+        self.reached_machine(&request.get_ref().machine)?;
         let machine = request.into_inner().machine;
         self.propose(Change::PauseMachine(PauseMachine { machine }))
             .await
@@ -700,6 +711,7 @@ impl Service for Api {
 
     async fn resume(&self, request: Request<ResumeRequest>) -> Result<Response<Wanted>, Status> {
         crate::given::Given::given(request.get_ref())?;
+        self.reached_machine(&request.get_ref().machine)?;
         let machine = request.into_inner().machine;
         self.propose(Change::ResumeMachine(ResumeMachine { machine }))
             .await
@@ -711,6 +723,7 @@ impl Service for Api {
         request: Request<HibernateRequest>,
     ) -> Result<Response<Wanted>, Status> {
         crate::given::Given::given(request.get_ref())?;
+        self.reached_machine(&request.get_ref().machine)?;
         let machine = request.into_inner().machine;
         self.propose(Change::HibernateMachine(HibernateMachine { machine }))
             .await
@@ -719,6 +732,7 @@ impl Service for Api {
 
     async fn wake(&self, request: Request<WakeRequest>) -> Result<Response<Wanted>, Status> {
         crate::given::Given::given(request.get_ref())?;
+        self.reached_machine(&request.get_ref().machine)?;
         let machine = request.into_inner().machine;
         machine_not_lost(&self.state(), &machine)?;
         let woken = machine.clone();
@@ -740,6 +754,7 @@ impl Service for Api {
 
     async fn capture(&self, request: Request<CaptureRequest>) -> Result<Response<Point>, Status> {
         crate::given::Given::given(request.get_ref())?;
+        self.reached_machine(&request.get_ref().machine)?;
         captured(self, request.into_inner())
             .await
             .map(crate::answered::answer)
@@ -821,13 +836,16 @@ impl Service for Api {
     async fn resize(&self, request: Request<ResizeRequest>) -> Result<Response<Placed>, Status> {
         let request = request.into_inner();
         crate::given::Given::given(&request)?;
+        self.reached_machine(&request.machine)?;
         resized(self, request).await.map(crate::answered::answer)
     }
 
     async fn plug(&self, request: Request<PlugRequest>) -> Result<Response<Placed>, Status> {
         let request = request.into_inner();
         crate::given::Given::given(&request)?;
+        self.reached_machine(&request.machine)?;
         let kinds = kinds(request.device.as_slice());
+        reached_to_start(&self.reached(), None, &kinds)?;
         crate::limits::devices(&request.device)?;
         let state = self.state();
         not_held_for_another(&state, None, &kinds)?;
@@ -846,6 +864,7 @@ impl Service for Api {
     async fn unplug(&self, request: Request<UnplugRequest>) -> Result<Response<Placed>, Status> {
         let request = request.into_inner();
         crate::given::Given::given(&request)?;
+        self.reached_machine(&request.machine)?;
         unplugged(self, request).await.map(crate::answered::answer)
     }
 
@@ -909,6 +928,35 @@ impl Service for Api {
                 refusals,
             ),
         ))))
+    }
+}
+
+/// Refuses a machine to be made of what the call being answered does not
+/// reach, before anything of it is looked at, as if it were not there.
+fn reached_to_start(
+    reached: &crate::limited::Reached,
+    start: Option<&Start>,
+    kinds: &[device::Kind],
+) -> Result<(), Status> {
+    let mut disks: Vec<&String> = Vec::new();
+    match start.and_then(|start| start.from.as_ref()) {
+        Some(start::From::Point(from)) => {
+            if !reached.point(&from.point) {
+                return Err(crate::point::no_such_point(&from.point));
+            }
+            disks.push(&from.disk);
+        }
+        Some(start::From::Oci(from)) => disks.push(&from.disk),
+        Some(start::From::Efi(from)) => disks.push(&from.disk),
+        None => {}
+    }
+    disks.extend(kinds.iter().filter_map(|kind| match kind {
+        device::Kind::Block(block) => Some(&block.disk),
+        device::Kind::Net(_) => None,
+    }));
+    match disks.into_iter().find(|disk| !reached.disk(disk)) {
+        Some(disk) => Err(crate::disk::no_such_disk(disk)),
+        None => Ok(()),
     }
 }
 

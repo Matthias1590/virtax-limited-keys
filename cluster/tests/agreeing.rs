@@ -815,6 +815,8 @@ fn a_row_of_each_kind() -> Vec<Change> {
             ..Default::default()
         }),
         change::Change::CreateKey(cluster::CreateKey {
+            limits: None,
+            parent: None,
             id: String::from("key-1"),
             of: String::from("ann"),
             hash: vec![1],

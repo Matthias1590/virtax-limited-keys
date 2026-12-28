@@ -5081,17 +5081,14 @@ fn remove_store(state: &mut State, change: proto::RemoveStore) -> Applied {
 }
 
 fn create_key(state: &mut State, change: proto::CreateKey) -> Applied {
-    create_key_under(state, change, None)
-}
-
-/// Makes a key with the limited key `parent`, or by a person.
-fn create_key_under(
-    state: &mut State,
-    change: proto::CreateKey,
-    parent: Option<String>,
-) -> Applied {
-    if change.limits.is_some() && !crate::rules::fourteenth(state) {
+    if (change.limits.is_some() || change.parent.is_some()) && !crate::rules::fourteenth(state) {
         return Err(malformed("a key without limits below rules 14"));
+    }
+    if let Some(parent) = &change.parent {
+        key_at(state, parent, &change.of)?;
+        if change.limits.is_none() {
+            return Err(malformed("the limits of a key made with a key"));
+        }
     }
     let by = change.described.unwrap_or_default();
     within_limits(&by)?;
@@ -5106,7 +5103,7 @@ fn create_key_under(
         made: change.made,
         expires: change.expires,
         limits: change.limits,
-        parent,
+        parent: change.parent,
         ..Default::default()
     };
     described(&mut key, by);
@@ -7955,6 +7952,8 @@ mod tests {
         done::<proto::ApiKey>(apply(
             &mut state,
             change(Change::CreateKey(proto::CreateKey {
+                limits: None,
+                parent: None,
                 id: String::from("k1"),
                 of: String::from("ann"),
                 made: None,
@@ -7993,6 +7992,8 @@ mod tests {
         let mut state = State::default();
         let key = |id: &str| {
             change(Change::CreateKey(proto::CreateKey {
+                limits: None,
+                parent: None,
                 id: String::from(id),
                 of: String::from("ann"),
                 made: None,

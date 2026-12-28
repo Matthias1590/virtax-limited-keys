@@ -572,6 +572,8 @@ fn stores_keys_and_credentials_through_every_change_keep_their_indexes_touched_a
         done(
             &mut state,
             Change::CreateKey(proto::CreateKey {
+                limits: None,
+                parent: None,
                 id: String::from(id),
                 of: String::from(of),
                 hash: vec![hash],

@@ -30,6 +30,8 @@ fn at(fifth: bool) -> State {
 
 fn key(id: &str, hash: &[u8]) -> Change {
     Change::CreateKey(proto::CreateKey {
+        limits: None,
+        parent: None,
         id: String::from(id),
         of: String::from("p-1"),
         hash: hash.to_vec(),

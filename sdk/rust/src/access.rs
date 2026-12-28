@@ -402,6 +402,7 @@ impl CreateKey {
 
 sends!(CreateKey => (Key, ApiKey), |this| {
     let request = api::CreateKeyRequest {
+        limits: None,
         expires: this.expires.map(prost_types::Timestamp::from),
         described: this.described.wire(),
     };
