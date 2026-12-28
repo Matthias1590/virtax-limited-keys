@@ -62,6 +62,7 @@ From Rust: `virtax_fork::{fork, wait, kill, say}` ([`fork/src/lib.rs`](fork/src/
 - A copy has the original's random state in memory. A program that must not repeat a random number has to seed again after a fork, as with fork(2).
 - Each fork freezes what was written to the disk since the last, and virtax keeps those layers as long as something is made on them. That counts for the key's storage, so a machine that forks for ever meets that limit in the end.
 - If a limit lets in only some of the copies asked for, those are made, and the original reads `-` in place of each other one.
+- Every copy writes to a layer of its own, and every fork begins a new one: a pool that is full stops all machines on it. A key's storage limit is what keeps a tree of machines from filling the pool.
 - At most 256 keys can be under one limited key, so a tree has at most 256 machines under any one of them.
 - Anyone who starts a machine from a capture of a copy gives it the copy's labels, unless they name others. It then looks like one more copy of the same original.
 - The proof ran with one control node and one worker. Copies placed on another worker by virtax have not been tried, nor a machine that is moved while it forks.

@@ -45,6 +45,7 @@ const NEW: &str = "new";
 const BOOT: &str = "boot";
 
 const LET_GO: Duration = Duration::from_secs(30);
+const AT_ITS_LIMIT: Duration = Duration::from_secs(1);
 const LOOKS: Duration = Duration::from_millis(20);
 const LOOKS_LATER: Duration = Duration::from_millis(500);
 
@@ -540,6 +541,8 @@ impl Family {
         // machine at its limit being held still for copies that can't be.
         let room = own.room.map_or(usize::MAX, |room| room as usize);
         if made.is_empty() && room == 0 {
+            // The answer is slow, for a program that asks for ever.
+            tokio::time::sleep(AT_ITS_LIMIT).await;
             return Err(Status::resource_exhausted(
                 "there are as many machines as its key, or one above it, may have",
             ));

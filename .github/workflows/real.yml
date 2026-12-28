@@ -82,8 +82,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Only those two again when the commit says so.
-        what: ${{ fromJSON(contains(github.event.head_commit.message, '[forks, many]') && '["forks", "many"]' || '["forks", "demo", "many", "keys"]') }}
+        # Only that one again when the commit says so.
+        what: ${{ fromJSON(contains(github.event.head_commit.message, '[many]') && '["many"]' || '["forks", "demo", "many", "keys"]') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
@@ -97,6 +97,7 @@ jobs:
           RUSTFLAGS="-C target-feature=+crt-static" cargo build --locked --target x86_64-unknown-linux-gnu -p virtax-fork
           cp target/debug/{limited-key-proof,forkd,forktop} target/x86_64-unknown-linux-gnu/debug/{fork-try,mfork,queens} ours/
       - run: chmod +x ours/* && FORKD=ours/forkd real/up ours
+        env: { POOL: "${{ matrix.what == 'many' && '24GiB' || '12GiB' }}" }
       - if: matrix.what != 'keys'
         run: real/${{ matrix.what }} ours
       - if: matrix.what == 'keys'

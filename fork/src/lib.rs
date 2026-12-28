@@ -121,6 +121,12 @@ fn insist(method: &str, what: &str, body: &str) -> io::Result<(u16, String)> {
     }
 }
 
+/// How long to wait before asking again for what was begun at `began`: a
+/// tenth of the time it has taken by now.
+fn a_while(began: Instant) -> Duration {
+    (began.elapsed() / 10).clamp(AGAIN, SILENT)
+}
+
 fn refused<T>((_, why): (u16, String)) -> Result<T, Error> {
     Err(Error::Refused(why))
 }
@@ -154,6 +160,7 @@ fn forked(wanted: &str) -> Result<Fork, Error> {
     // From before the first word of it reaches forkd until the answer is
     // read, this may be the original or a copy, so every step is one that
     // both may take.
+    let began = Instant::now();
     let mut asked = insist("POST", &asking, "")?;
     loop {
         match asked {
@@ -171,7 +178,7 @@ fn forked(wanted: &str) -> Result<Fork, Error> {
                 };
             }
             (202, _) => {
-                std::thread::sleep(AGAIN);
+                std::thread::sleep(a_while(began));
                 asked = insist("GET", &format!("/fork?call={call:x}"), "")?;
             }
             // forkd was started again, and no copy had been made.
@@ -187,6 +194,7 @@ fn forked(wanted: &str) -> Result<Fork, Error> {
 /// Waits until the copy `machine` ended, tells how, and removes it, with
 /// whatever it made that still runs.
 pub fn wait(machine: &str) -> Result<Exit, Error> {
+    let began = Instant::now();
     loop {
         match insist("GET", &format!("/wait?machine={machine}"), "")? {
             (200, told) => {
@@ -198,7 +206,7 @@ pub fn wait(machine: &str) -> Result<Exit, Error> {
                 kill(machine)?;
                 return Ok(exit);
             }
-            (202, _) => std::thread::sleep(AGAIN * 5),
+            (202, _) => std::thread::sleep(a_while(began)),
             other => return refused(other),
         }
     }
@@ -208,10 +216,11 @@ pub fn wait(machine: &str) -> Result<Exit, Error> {
 /// One that is gone already is no error: it may be this call that did it, to
 /// a forkd that was started again before it could say so.
 pub fn kill(machine: &str) -> Result<(), Error> {
+    let began = Instant::now();
     loop {
         match insist("POST", &format!("/kill?machine={machine}"), "")? {
             (200 | 404, _) => return Ok(()),
-            (202, _) => std::thread::sleep(AGAIN),
+            (202, _) => std::thread::sleep(a_while(began)),
             other => return refused(other),
         }
     }
