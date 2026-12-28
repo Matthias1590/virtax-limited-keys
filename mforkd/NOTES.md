@@ -1,0 +1,12 @@
+# Notes on mfork
+
+- If a limit lets in only some of the copies asked for, those are made, and the original reads `-` in place of each other one. One call makes at most 64 copies.
+- At most 256 keys can be under one limited key, so a tree has at most 256 machines under any one of them.
+- Random numbers: the kernel of a copy seeds itself anew, so `/dev/urandom` and `getrandom` differ in each. State a program made from them before the fork is in all copies. A hook in `/etc/mfork/copy.d` can renew it, but the copy's other processes run beside the hook: a server that must not repeat a number even in that moment is paused in `before.d` (`kill -STOP`), let go on in `original.d`, and restarted or reseeded in `copy.d`.
+- Connections: only TCP connections are ended, and only those of processes the caller may look into, which is all of them for root. The other end isn't told by the copy, as it still talks with the original.
+- Each fork freezes what was written to the disk since the last, and virtax keeps those layers as long as something is made on them. That counts for the key's storage, so a machine that forks for ever meets that limit in the end. A pool that is full stops all machines on it.
+- Captures take turns with everything else on the host: with 2 processors and 31 machines that all fork at once, one takes seconds.
+- Anyone who starts a machine from a capture of a copy gives it the copy's labels, unless they name others. It then looks like one more copy of the same original.
+- A code given to `mfork exit` is kept by the cluster. That of a program that is the machine's command is told by virtax's worker, which on a host with far too much to do may miss it; `mfork wait` then reads `-`.
+- The control node was one in all runs, and no machine was moved in the very moment of its fork.
+- One run landed on a kind of GitHub runner whose kernel refused to go on with virtual processors ("entry failed on cpu 0"); all machines there ended, and nothing can be said from it.

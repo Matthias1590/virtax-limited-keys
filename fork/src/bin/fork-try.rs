@@ -72,11 +72,20 @@ fn copies_go_on(copies: usize, round: usize) -> Tried {
 /// the owner of the machine wants made anew in each copy is, before the call
 /// returns, and no two have the same random numbers.
 fn a_copy_is_put_right(copies: usize) -> Tried {
-    let hook = Path::new(HOOKS).join("10-renew");
-    std::fs::create_dir_all(HOOKS)?;
-    let script = "#!/bin/sh\necho $1 $(head -c 16 /dev/urandom | od -An -tx1) >/renewed\n";
-    std::fs::write(&hook, script)?;
-    std::fs::set_permissions(&hook, Permissions::from_mode(0o755))?;
+    for (when, does) in [
+        ("before.d", "echo before >/renewed"),
+        ("original.d", "echo original >>/renewed"),
+        (
+            "copy.d",
+            "echo $1 $(head -c 16 /dev/urandom | od -An -tx1) >>/renewed",
+        ),
+    ] {
+        let hooks = Path::new(HOOKS).join(when);
+        std::fs::create_dir_all(&hooks)?;
+        let hook = hooks.join("10-renew");
+        std::fs::write(&hook, format!("#!/bin/sh\n{does}\n"))?;
+        std::fs::set_permissions(&hook, Permissions::from_mode(0o755))?;
+    }
 
     // mforkd is outside too. Half a question, so that it waits for the rest.
     let mut line = TcpStream::connect(MFORKD)?;
@@ -97,7 +106,7 @@ fn a_copy_is_put_right(copies: usize) -> Tried {
             let cut = told.is_err_and(|error| error.kind() != ErrorKind::WouldBlock);
             let again = TcpStream::connect(MFORKD).is_ok();
             let renewed = std::fs::read_to_string("/renewed")?;
-            say(&format!("{cut} {again} {after} {}", renewed.trim()))?;
+            say(&format!("{cut} {again} {after} {}", renewed.trim().replace('\n', " ")))?;
             match end_copy(u8::try_from(nth)?)? {}
         }
         Fork::Original(made) => made.into_iter().flatten().collect::<Vec<_>>(),
@@ -105,22 +114,25 @@ fn a_copy_is_put_right(copies: usize) -> Tried {
     line.write_all(b"connection: close\r\n\r\n")?;
     let answer = reader.join().map_err(|_| "the reader")??;
     ensure!(answer.starts_with("HTTP/1.1 200"), "the original's line: {answer:?}");
-    ensure!(!Path::new("/renewed").exists(), "the hook ran in the original");
+    let renewed = std::fs::read_to_string("/renewed")?;
+    ensure!(renewed == "before\noriginal\n", "the original's hooks: {renewed:?}");
     ensure!(made.len() == copies, "{} of {copies} copies", made.len());
     let (mut random, mut slowest) = (HashSet::new(), 0);
     for (nth, machine) in made.iter().enumerate() {
         let said = wait(machine)?.said.unwrap_or_default();
         let words: Vec<&str> = said.split_whitespace().collect();
         ensure!(
-            words.len() == 20 && words[..2] == ["true", "true"] && words[3] == nth.to_string(),
+            words.len() == 21
+                && words[..2] == ["true", "true"]
+                && words[3..5] == ["before", &nth.to_string()],
             "copy {nth} of {original}: {said}"
         );
         slowest = slowest.max(words[2].parse::<u64>()?);
-        random.insert(words[4..].join(""));
+        random.insert(words[5..].join(""));
     }
     ensure!(random.len() == copies, "random numbers twice: {random:?}");
     ensure!(slowest < 1000, "a copy waited {slowest} ms");
-    std::fs::remove_file(&hook)?;
+    std::fs::remove_dir_all(HOOKS)?;
     println!(
         "ok: the original's connection goes on, each of {copies} copies is told within {slowest} ms that it has none and connects again, and each has random numbers of its own"
     );

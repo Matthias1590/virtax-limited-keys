@@ -1,5 +1,6 @@
-//! What a copy has to put right in itself before its programs go on: the
-//! original's connections to the outside, and whatever its owner says.
+//! What is done around a fork: a copy ends the connections to the outside
+//! that are the original's, and what the machine's owner wants done before,
+//! and after it on either side, is done, as pthread_atfork(3) has it.
 //!
 //! The kernel's own random numbers are not among it. Virtax tells the kernel
 //! of a machine started from a point that it is another machine, and the
@@ -13,11 +14,14 @@ use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::fs::MetadataExt;
+use std::path::Path;
 use std::process::Command;
 
-/// Programs in this directory are run in every copy, in the order of their
-/// names and as `<program> <nth>`, before the call that made it returns.
-pub const HOOKS: &str = "/etc/mfork/copy.d";
+/// In here are the directories `before.d`, `original.d` and `copy.d`. The
+/// programs in them are run in the order of their names: before a fork; in the
+/// machine that asked, before its call returns, also when that made no copy;
+/// and in every copy, as `<program> <nth>`, before the call returns there.
+pub const HOOKS: &str = "/etc/mfork";
 
 const PIDFD_OPEN: c_long = 434;
 const PIDFD_GETFD: c_long = 438;
@@ -184,18 +188,15 @@ pub fn connections_cut() -> io::Result<usize> {
     Ok(cuts)
 }
 
-/// Puts this copy, the `nth` of its call, right.
-pub fn put_right(nth: usize) {
-    if let Err(error) = connections_cut() {
-        eprintln!("mfork: the original's connections hang here: {error}");
-    }
-    let Ok(hooks) = fs::read_dir(HOOKS) else {
+/// Runs what the owner of the machine put in the directory `when`.
+pub(crate) fn hooks(when: &str, words: &[String]) {
+    let Ok(hooks) = fs::read_dir(Path::new(HOOKS).join(when)) else {
         return;
     };
     let mut hooks: Vec<_> = hooks.flatten().map(|hook| hook.path()).collect();
     hooks.sort();
     for hook in hooks {
-        match Command::new(&hook).arg(nth.to_string()).status() {
+        match Command::new(&hook).args(words).status() {
             Ok(status) if status.success() => {}
             Ok(status) => eprintln!("mfork: {}: {status}", hook.display()),
             Err(error) => eprintln!("mfork: {}: {error}", hook.display()),

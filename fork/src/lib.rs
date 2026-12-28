@@ -155,6 +155,21 @@ pub fn fork_within(copies: usize, each: u32) -> Result<Fork, Error> {
 }
 
 fn forked(wanted: &str) -> Result<Fork, Error> {
+    copied::hooks("before.d", &[]);
+    let forked = split(wanted);
+    match &forked {
+        Ok(Fork::Copy(nth)) => {
+            if let Err(error) = copied::connections_cut() {
+                eprintln!("mfork: the original's connections hang here: {error}");
+            }
+            copied::hooks("copy.d", &[nth.to_string()]);
+        }
+        _ => copied::hooks("original.d", &[]),
+    }
+    forked
+}
+
+fn split(wanted: &str) -> Result<Fork, Error> {
     let mut random = [0; 8];
     File::open("/dev/urandom")?.read_exact(&mut random)?;
     // Names this call, in this machine and in its copies.
@@ -173,7 +188,6 @@ fn forked(wanted: &str) -> Result<Fork, Error> {
                 return match words.next() {
                     Some("copy") => {
                         let nth = words.next().and_then(|nth| nth.parse().ok()).unwrap_or(0);
-                        copied::put_right(nth);
                         Ok(Fork::Copy(nth))
                     }
                     _ => Ok(Fork::Original(

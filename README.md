@@ -81,17 +81,17 @@ On real virtual machines, on GitHub runners with 2 processors and 8 GB of memory
 
 After each run with 4 copies the cluster was looked through: it held the one machine, its disk and what they were made from, and nothing else.
 
-Virtax waits up to half a minute before it starts a service again that keeps ending, and a call that this falls into takes that much longer. One run landed on another kind of runner whose kernel refused to go on with virtual processors ("entry failed on cpu 0"); all machines there ended, and nothing can be said from it.
+Virtax waits up to half a minute before it starts a service again that keeps ending, and a call that this falls into takes that much longer. 
+## Options
 
-## What it doesn't do
+- **Make things anew in every copy.** Programs in `/etc/mfork/before.d`, `original.d` and `copy.d` run before a fork and after it on either side, before `mfork` returns there; those of a copy are told its number. This is the place to give a program new random numbers, a new node name or a new connection pool. The kernel's own random numbers are new in each copy without it. A program that keeps random state in its own memory (an OpenSSL inside a server, say) has it twice until it seeds again, as after fork(2), so pause it before the fork and reseed or restart it in the copy if it makes keys.
+- **Connections to the outside** stay with the original. In a copy they are ended at once, without a word to the other end, so that programs see it and connect again instead of waiting for minutes. Connections inside the machine go on.
+- **Hold a branch to less.** `mfork 3 5` gives each of the three copies room for 5 machines, itself and all below it. A key's storage limit does the same for disks, and keeps a tree of machines from filling the pool.
+- **Keep copies apart.** Machines on a network reach each other, so give a key a network of its own.
 
-- Connections don't fork. A copy has another address, so what the original had open to the outside hangs in the copy until it times out. Connections inside the machine go on.
-- A copy has the original's random state in memory. A program that must not repeat a random number has to seed again after a fork, as with fork(2).
-- Each fork freezes what was written to the disk since the last, and virtax keeps those layers as long as something is made on them. That counts for the key's storage, so a machine that forks for ever meets that limit in the end.
-- If a limit lets in only some of the copies asked for, those are made, and the original reads `-` in place of each other one.
-- Every copy writes to a layer of its own, and every fork begins a new one: a pool that is full stops all machines on it. A key's storage limit is what keeps a tree of machines from filling the pool.
-- At most 256 keys can be under one limited key, so a tree has at most 256 machines under any one of them.
-- Anyone who starts a machine from a capture of a copy gives it the copy's labels, unless they name others. It then looks like one more copy of the same original.
-- 33 to 44 machines of 128 MB are what the proof ran on one runner. Captures take turns with everything else on its 2 processors: at 31 machines that all fork at once, one takes seconds.
-- The proof ran with one control node and one worker. Copies placed on another worker by virtax have not been tried, nor a machine that is moved while it forks.
-- Machines on a network reach each other, so copies can talk to the original. Give a key a network of its own.
+[NOTES.md](mforkd/NOTES.md) has the finer print: sizes, labels, what virtax keeps of old disks.
+
+## Next
+
+- Sockets that go on in the copy through a proxy on the host, for clients that can't connect again.
+- `mforkd` with a key that can do nothing but act for machines, in place of the operator's.
