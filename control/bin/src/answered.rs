@@ -8,6 +8,8 @@ use virtax_cluster::apply::architecture::{needed, needs_of, point_needs_of};
 use virtax_cluster::proto::Placed;
 use virtax_machine::proto::{Needs, Point};
 
+use crate::limited::Told;
+
 /// `needs` with its interrupt controller said, when it is an arm64
 /// machine's.
 fn said(needs: Needs) -> Needs {
@@ -24,14 +26,14 @@ pub trait Answered {
 impl Answered for Placed {
     fn answered(mut self) -> Self {
         self.needs = Some(said(needs_of(&self)));
-        self
+        self.told()
     }
 }
 
 impl Answered for Point {
     fn answered(mut self) -> Self {
         self.needs = Some(said(point_needs_of(&self)));
-        self
+        self.told()
     }
 }
 

@@ -12,7 +12,7 @@
 //! What is not named here is refused: a change of a kind that is added to
 //! the cluster later is not for limited keys until it is let in by name.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
 use virtax_machine::proto as model;
 
@@ -20,7 +20,8 @@ use super::{
     Answer, Applied, Change, Refusal, malformed, no_such_disk, no_such_machine, no_such_point,
 };
 use crate::proto;
-use crate::state::{Disks, KeyByParent, Keys, Machines, Points, State};
+use crate::proto::chain_layer::Is;
+use crate::state::{BySegment, Disks, KeyByParent, Keys, Machines, Points, Pools, State};
 
 /// How many keys may be made, one with another, under one limited key.
 pub const MOST_KEYS_UNDER: usize = 100;
@@ -161,9 +162,40 @@ fn most_of(shape: &model::Shape) -> (u64, u64) {
     )
 }
 
+/// What the pool holds of the frozen layers under the disks in `owns`, but
+/// for those the disks in `sources` have too. A disk's size says how much its
+/// live layer can come to and nothing of these: every copy of a disk leaves
+/// one under it, also once the copy is gone.
+fn under_disks(state: &State, owns: &BTreeSet<String>, sources: &BTreeSet<String>) -> u64 {
+    let frozen = |disks: &BTreeSet<String>| -> HashSet<proto::StoredLayerName> {
+        disks
+            .iter()
+            .filter_map(|disk| super::volume(state, disk))
+            .flat_map(|volume| &volume.chain)
+            .filter(|layer| layer.is() == Is::Frozen)
+            .map(|layer| super::disk_layer(&layer.layer))
+            .collect()
+    };
+    let given = frozen(sources);
+    let mut own = frozen(owns);
+    own.retain(|layer| !given.contains(layer));
+    let segments: u64 = super::places_of(state, &own)
+        .into_values()
+        .map(u64::from)
+        .sum();
+    let segment = state
+        .table::<Pools>()
+        .highest::<BySegment>()
+        .copied()
+        .unwrap_or(super::SEGMENT);
+    segments.saturating_mul(segment)
+}
+
 pub fn used(state: &State, key: &str) -> Used {
     let mut used = Used::default();
-    for id in reach(state, key).unwrap_or_default().owns {
+    let reach = reach(state, key).unwrap_or_default();
+    used.storage = under_disks(state, &reach.owns, &reach.sources);
+    for id in reach.owns {
         if let Some(machine) = state.table::<Machines>().get(&id) {
             let (cpus, memory) = machine.shape.as_ref().map(most_of).unwrap_or_default();
             used.machines = used.machines.saturating_add(1);
@@ -267,6 +299,9 @@ fn allowed(state: &State, key: &str, reach: &Reach, change: &Change) -> Result<(
                         if !reach.joins(&net.network) {
                             return Err(super::no_such_network(&net.network));
                         }
+                        if !net.address.is_empty() {
+                            return Err(not_for(key, "choose a net's address"));
+                        }
                         if net.egress.is_some() {
                             return Err(not_for(key, "say what a net lets out"));
                         }
@@ -323,6 +358,32 @@ fn allowed(state: &State, key: &str, reach: &Reach, change: &Change) -> Result<(
     }
 }
 
+/// Refuses a key asked for with the key `parent` that would outlast it, or
+/// that is asked for past its end: with limits or without.
+pub(super) fn outlasts(
+    parent: &proto::KeptKey,
+    made: Option<&prost_types::Timestamp>,
+    expires: Option<&prost_types::Timestamp>,
+) -> Result<(), Refusal> {
+    let Some(parent) = of_kept(parent) else {
+        return Err(malformed("the key a key is made with"));
+    };
+    let Some(ends) = &parent.expires else {
+        return Ok(());
+    };
+    if made.is_none_or(|made| !after(Some(ends), made)) {
+        return Err(no_such_key(&parent.id));
+    }
+    match after(expires, ends) {
+        true => Err(not_for(
+            &parent.id,
+            "make a key that lasts longer than itself",
+        )),
+        false => Ok(()),
+    }
+}
+
+/// Whether `one`, or never, is later than `other`.
 fn after(one: Option<&prost_types::Timestamp>, other: &prost_types::Timestamp) -> bool {
     one.is_none_or(|one| (one.seconds, one.nanos) > (other.seconds, other.nanos))
 }
@@ -344,11 +405,6 @@ fn narrower(
     if change.of != parent.of {
         return Err(not_for(key, "make a key for another person"));
     }
-    if let Some(ends) = &parent.expires
-        && after(change.expires.as_ref(), ends)
-    {
-        return Err(not_for(key, "make a key that lasts longer than itself"));
-    }
     if let Some(point) = asked.points.iter().find(|point| !reach.starts_from(point)) {
         return Err(no_such_point(point));
     }
@@ -364,6 +420,7 @@ fn narrower(
     }
     let crowded = line(state, key)
         .iter()
+        .filter(|key| limits(state, key).is_some())
         .any(|key| under(state, key).len() >= MOST_KEYS_UNDER);
     if crowded {
         return Err(not_for(key, "have more keys under it"));
@@ -439,9 +496,18 @@ pub(super) fn by_key(state: &mut State, by: proto::ByKey) -> Applied {
     }
     now_owns(state, &key, made);
     if let Some(before) = before
-        && let Some(over) = over(state, &key)
+        && let Some(mut over) = over(state, &key)
     {
         *state = before;
+        // How much others have under the key this one was made with is not
+        // for this one to know.
+        if over.key != key {
+            over = proto::OverKeyLimit {
+                key,
+                what: over.what,
+                ..Default::default()
+            };
+        }
         return Err(over.into());
     }
     Ok(answer)

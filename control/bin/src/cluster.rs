@@ -269,6 +269,14 @@ impl Service for Api {
     ) -> Result<Response<VersionAnswer>, Status> {
         let state = self.state();
         let build = virtax_cluster::BUILD;
+        if crate::limited::key().is_some() {
+            // Which nodes there are is for those who run the cluster.
+            return Ok(Response::new(VersionAnswer {
+                build: String::from(build),
+                rules: virtax_cluster::rules_of(&state),
+                ..Default::default()
+            }));
+        }
         let controls = state
             .table::<ControlBuilds>()
             .in_order()

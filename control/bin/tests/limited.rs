@@ -431,6 +431,13 @@ async fn a_key_makes_only_narrower_keys_and_they_end_with_it() {
         keys(second.clone()).await.unwrap(),
         std::slice::from_ref(&child)
     );
+    let seen = bench
+        .access(&second)
+        .get_key(GetKeyRequest { key: child })
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(seen.parent, None, "whose key it is under is not told");
     let upward = bench
         .access(&second)
         .revoke_key(RevokeKeyRequest {

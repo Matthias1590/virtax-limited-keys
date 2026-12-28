@@ -21,6 +21,7 @@ virtax.cluster.AuthorizeSshKey
 virtax.cluster.BeginSignIn
 virtax.cluster.BringBack
 virtax.cluster.Built
+virtax.cluster.ByKey
 virtax.cluster.CalledOff
 virtax.cluster.Capacity
 virtax.cluster.CaptureMachine
@@ -96,6 +97,7 @@ virtax.cluster.KeptSession
 virtax.cluster.KeptStore
 virtax.cluster.KeptStore.SealedEntry
 virtax.cluster.KeptStore.SetEntry
+virtax.cluster.KeyLimits
 virtax.cluster.LastCalledOff
 virtax.cluster.LeaderElected
 virtax.cluster.Learner

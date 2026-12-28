@@ -16,8 +16,9 @@ use std::time::{Duration, SystemTime};
 use tonic::codegen::{Body, Bytes};
 use tonic::{Code, Status};
 use virtax_cluster::apply::limited::{Reach, limits, reach, under};
-use virtax_cluster::proto::{ByKey, Change, NotForThisKey, change};
+use virtax_cluster::proto::{ApiKey, ByKey, Change, NotForThisKey, Placed, change};
 use virtax_cluster::state::{Keys, State};
+use virtax_machine::proto as model;
 
 use crate::api::Api;
 use crate::failure;
@@ -113,8 +114,12 @@ impl Reached {
     pub fn of(state: &State) -> Self {
         match key() {
             None => Self::Everything,
-            // A key revoked while its call is answered reaches nothing.
-            Some(key) => Self::Only(reach(state, &key).unwrap_or_default()),
+            // A key that ends while its call is answered reaches nothing.
+            Some(key) => Self::Only(
+                reach(state, &key)
+                    .filter(|_| lasts(state, &key))
+                    .unwrap_or_default(),
+            ),
         }
     }
 
@@ -131,6 +136,14 @@ impl Reached {
         match self {
             Self::Everything => true,
             Self::Only(reach) => reach.copies(id),
+        }
+    }
+
+    /// A network a machine may have a net on.
+    pub fn network(&self, id: &str) -> bool {
+        match self {
+            Self::Everything => true,
+            Self::Only(reach) => reach.joins(id),
         }
     }
 
@@ -194,6 +207,13 @@ pub fn sees_key(state: &State, id: &str) -> bool {
         None => true,
         Some(key) => id == key || under(state, &key).iter().any(|under| under == id),
     }
+}
+
+/// `key` without the key it was made with, where that is not for the caller to
+/// see.
+pub fn told_key(state: &State, mut key: ApiKey) -> ApiKey {
+    key.parent = key.parent.filter(|parent| sees_key(state, parent));
+    key
 }
 
 /// Whether `key` still has limits to go by and has not ended.
@@ -277,6 +297,125 @@ impl<B: Body<Data = Bytes, Error = Status>> Body for Until<B> {
     fn is_end_stream(&self) -> bool {
         self.ended.is_none() || self.body.is_end_stream()
     }
+}
+
+/// What a call made with a limited key asks, until the key ends: then it
+/// fails, and with it what it was passed on to, whether or not the caller
+/// still reads the answer.
+pub struct Asks<B> {
+    body: Pin<Box<B>>,
+    ended: Option<Ended>,
+}
+
+impl<B> Asks<B> {
+    pub fn new(body: B, ended: Ended) -> Self {
+        Self {
+            body: Box::pin(body),
+            ended: Some(ended),
+        }
+    }
+}
+
+impl<B: Body<Data = Bytes, Error: Into<tonic::codegen::StdError>>> Body for Asks<B> {
+    type Data = Bytes;
+    type Error = tonic::codegen::StdError;
+
+    fn poll_frame(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+    ) -> Poll<Option<Result<http_body::Frame<Bytes>, Self::Error>>> {
+        let Some(ended) = &mut self.ended else {
+            return Poll::Ready(None);
+        };
+        if ended.as_mut().poll(context).is_ready() {
+            self.ended = None;
+            return Poll::Ready(Some(Err(crate::gate::unproven().into())));
+        }
+        self.body.as_mut().poll_frame(context).map_err(Into::into)
+    }
+
+    fn is_end_stream(&self) -> bool {
+        self.ended.is_none() || self.body.is_end_stream()
+    }
+}
+
+/// `one` as a limited key is told of it: without what it says of the machine
+/// a point was captured from, of the operator's networks and of the workers.
+pub trait Told {
+    fn told(self) -> Self;
+}
+
+/// The nets and blocks of `shape`, without what they are to others.
+fn told_devices(shape: Option<&mut model::Shape>, of_a_point: bool) {
+    for device in shape.into_iter().flat_map(|shape| &mut shape.devices) {
+        match &mut device.kind {
+            Some(model::device::Kind::Net(net)) => {
+                net.egress = None;
+                net.names.clear();
+                net.scope = None;
+                if of_a_point {
+                    net.network.clear();
+                    net.address = None;
+                }
+            }
+            Some(model::device::Kind::Block(block)) if of_a_point => block.disk.clear(),
+            Some(model::device::Kind::Block(_)) | None => {}
+        }
+    }
+}
+
+impl Told for model::Point {
+    fn told(mut self) -> Self {
+        if key().is_some() {
+            self.of.clear();
+            self.inside = None;
+            self.pinned = None;
+            told_devices(self.shape.as_mut(), true);
+        }
+        self
+    }
+}
+
+impl Told for Placed {
+    fn told(mut self) -> Self {
+        if key().is_some() {
+            self.on = None;
+            self.moving = None;
+            self.waiting = None;
+            self.called_off = None;
+            self.arriving = None;
+            self.inside = None;
+            told_devices(self.shape.as_mut(), false);
+        }
+        self
+    }
+}
+
+/// `status` without the workers it names and what they have: that is for
+/// those who run the cluster.
+pub fn told(status: Status) -> Status {
+    if failure::detail_of::<model::NoRoom>(&status).is_some() {
+        return failure::refused(&model::NoRoom::default());
+    }
+    if let Some(refused) = failure::detail_of::<model::DiskNotLetGo>(&status) {
+        return failure::refused(&model::DiskNotLetGo {
+            worker: String::new(),
+            ..refused
+        });
+    }
+    if let Some(refused) = failure::detail_of::<model::DiskLost>(&status) {
+        return failure::refused(&model::DiskLost {
+            worker: String::new(),
+            ..refused
+        });
+    }
+    if let Some(refused) = failure::detail_of::<model::DiskNotWhole>(&status) {
+        return failure::refused(&model::DiskNotWhole {
+            worker: None,
+            ..refused
+        });
+    }
+    status
 }
 
 /// Watches for the end of a key: how [`Until`] is given what it waits for.

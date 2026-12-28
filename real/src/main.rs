@@ -20,7 +20,7 @@ use tonic::{Code, Request, Status};
 use tonic_prost::ProstCodec;
 use virtax_client::{Api, Proof, Services};
 use virtax_cluster_proto::{KeyLimits, Placed};
-use virtax_control_api::{METHODS, access, disk, fs, inside, machine, network, point};
+use virtax_control_api::{METHODS, access, cluster, disk, fs, inside, machine, network, point};
 use virtax_machine::proto as model;
 
 const GIB: u64 = 1 << 30;
@@ -762,6 +762,24 @@ impl Bench {
             "listed {disks:?}"
         );
 
+        // Nothing it is answered names what is another's, or who runs it.
+        let services = a.services.clone();
+        let mut answers = format!("{listed:?}");
+        let points = services.point.clone();
+        let asked = point::GetRequest {
+            point: self.template.clone(),
+        };
+        answers += &format!("{:?}", points.clone().get(asked).await?);
+        answers += &format!("{:?}", points.clone().list(point::ListRequest::default()).await?);
+        let mut access = services.access.clone();
+        answers += &format!("{:?}", access.me(access::MeRequest {}).await?);
+        answers += &format!("{:?}", access.list_keys(access::ListKeysRequest::default()).await?);
+        let mut cluster = services.cluster.clone();
+        answers += &format!("{:?}", cluster.version(cluster::VersionRequest {}).await?);
+        for told in foreign.iter().map(String::as_str).chain(["worker-0", "ctl-0"]) {
+            ensure!(!answers.contains(told), "{told} is told: {answers}");
+        }
+
         // 4. A crowd at once: one more machine is all it gets.
         let mut copies = Vec::new();
         for _ in 0..6 {
@@ -802,6 +820,25 @@ impl Bench {
             .opened(&own.machine, "while true; do echo tick; sleep 0.1; done")
             .await?;
         ensure!(running.message().await?.is_some(), "the command never spoke");
+        let (pieces, sent) = tokio::sync::mpsc::channel(4);
+        let write = fs::WriteStart {
+            machine: own.machine.clone(),
+            path: b"/late".to_vec(),
+            ..Default::default()
+        };
+        pieces
+            .send(fs::WriteRequest {
+                request: Some(fs::write_request::Request::Start(write)),
+            })
+            .await?;
+        let mut files = a.services.fs.clone();
+        let writing = tokio::spawn(async move {
+            files
+                .write(tokio_stream::wrappers::ReceiverStream::new(sent))
+                .await
+        });
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        ensure!(!writing.is_finished(), "the write ended before its end");
         let revoked = Instant::now();
         operator
             .services
@@ -819,6 +856,14 @@ impl Bench {
         };
         let cut = revoked.elapsed();
         ensure!(ended.code() == Code::PermissionDenied, "{ended:?}");
+        let late = tokio::time::timeout(Duration::from_secs(10), writing)
+            .await
+            .context("a write goes on with a key that is revoked")??;
+        ensure!(
+            late.is_err_and(|status| status.code() == Code::PermissionDenied),
+            "the write was not cut"
+        );
+        drop(pieces);
         let refused = a.machine(&own.machine).await;
         ensure!(
             refused.is_err_and(|status| status.code() == Code::PermissionDenied),

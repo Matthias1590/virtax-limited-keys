@@ -706,6 +706,7 @@ fn a_key_past_its_end_changes_nothing_and_makes_none_that_lasts_longer() {
         let Change::CreateKey(mut under) = new_key("under", Some(key_limits())) else {
             unreachable!()
         };
+        under.made = Some(at(50));
         under.expires = expires;
         let outcome = apply_to(
             &mut state.clone(),
@@ -713,6 +714,140 @@ fn a_key_past_its_end_changes_nothing_and_makes_none_that_lasts_longer() {
         );
         assert_eq!(matches!(outcome, Outcome::Done(_)), told, "{expires:?}");
     }
+}
+
+#[test]
+fn a_key_without_limits_makes_none_that_outlasts_it() {
+    let mut state = cluster();
+    let Change::CreateKey(mut whole) = new_key("whole", None) else {
+        unreachable!()
+    };
+    whole.expires = Some(at(100));
+    done(apply_to(&mut state, plain(Change::CreateKey(whole))));
+    for (made, expires, wanted) in [
+        (50, None, Some(NOT_FOR)),
+        (50, Some(at(101)), Some(NOT_FOR)),
+        (50, Some(at(100)), None),
+        (100, Some(at(100)), Some(NO_KEY)),
+    ] {
+        let Change::CreateKey(mut under) = new_key("under", Some(key_limits())) else {
+            unreachable!()
+        };
+        under.parent = Some(of("whole"));
+        under.made = Some(at(made));
+        under.expires = expires;
+        let outcome = apply_to(&mut state.clone(), plain(Change::CreateKey(under)));
+        match wanted {
+            None => drop(done(outcome)),
+            Some(wanted) => assert_eq!(refused(outcome), wanted, "{made} {expires:?}"),
+        }
+    }
+}
+
+/// A disk filled, copied and the copy removed again keeps what it held under
+/// it each time: the pool's room it takes is counted, and not the size it
+/// says alone.
+#[test]
+fn what_lies_under_a_disk_counts_for_storage() {
+    let mut state = cluster();
+    done(apply_to(&mut state, with("a", copy("d", "template-disk"))));
+    ready(&mut state, "d");
+    let _ = state.update::<crate::state::Volumes, _>(&of("d"), |volume| {
+        volume.open = Some(of("w1"));
+    });
+    let before = used(&state, "a").storage;
+    let mut rounds = 0;
+    loop {
+        let live = super::super::volume(&state, "d")
+            .and_then(|volume| volume.chain.last())
+            .map(|top| top.layer.clone())
+            .unwrap();
+        let places: Vec<proto::Segment> = (0..10 * GIB / super::super::SEGMENT)
+            .map(|place| proto::Segment {
+                on: of("pool"),
+                at: (rounds * 1000 + place) * super::super::SEGMENT,
+                r#use: None,
+            })
+            .collect();
+        done(apply_to(
+            &mut state,
+            plain(Change::Reported(proto::Reported {
+                by: of("w1"),
+                reported: Some(proto::reported::Reported::Granted(
+                    proto::reported::Granted {
+                        granted: places.first().cloned(),
+                        also: places[1..].to_vec(),
+                        to: Some(super::super::disk_layer(&live)),
+                        by: of("w1"),
+                        runs: Vec::new(),
+                    },
+                )),
+                incarnation: 1,
+                sequence: rounds + 1,
+                ..Default::default()
+            })),
+        ));
+        let new = format!("copy-{rounds}");
+        match apply_to(&mut state, with("a", copy(&new, "d"))) {
+            Outcome::Refused(refusal) => {
+                assert_eq!(refusal.detail_type, OVER);
+                break;
+            }
+            Outcome::Done(_) => rounds += 1,
+        }
+        done(apply_to(
+            &mut state,
+            with("a", Change::RemoveDisk(proto::RemoveDisk { disk: new })),
+        ));
+        assert_eq!(used(&state, "a").storage, before + rounds * 10 * GIB);
+    }
+    assert_eq!(rounds, 8, "ten times the disk's size is all the key may have");
+}
+
+#[test]
+fn a_key_has_no_more_keys_under_it_than_there_may_be() {
+    let mut state = cluster();
+    let mut made = 0;
+    while let Outcome::Done(_) = apply_to(
+        &mut state,
+        with("a", new_key(&format!("child-{made}"), Some(key_limits()))),
+    ) {
+        made += 1;
+    }
+    assert_eq!(made, MOST_KEYS_UNDER);
+    assert_eq!(under(&state, "a").len(), MOST_KEYS_UNDER);
+    // A key without limits is held to no number of them, nor are those made
+    // with it for what the others made.
+    done(apply_to(&mut state, plain(new_key("whole", None))));
+    for id in 0..=MOST_KEYS_UNDER {
+        let Change::CreateKey(mut one) = new_key(&format!("one-{id}"), Some(key_limits())) else {
+            unreachable!()
+        };
+        one.parent = Some(of("whole"));
+        done(apply_to(&mut state, plain(Change::CreateKey(one))));
+    }
+    done(apply_to(
+        &mut state,
+        with("one-0", new_key("under-one", Some(key_limits()))),
+    ));
+}
+
+#[test]
+fn how_much_others_have_under_a_key_is_not_told_to_one_under_it() {
+    let mut state = cluster();
+    done(apply_to(
+        &mut state,
+        with("a", new_key("child", Some(key_limits()))),
+    ));
+    for machine in ["m1", "m2", "m3"] {
+        done(fork(&mut state, "a", machine));
+    }
+    let Outcome::Refused(refusal) = fork(&mut state, "child", "m4") else {
+        panic!("past the first key's limit");
+    };
+    assert_eq!(refusal.detail_type, OVER);
+    let told = proto::OverKeyLimit::decode(refusal.detail.as_slice()).unwrap();
+    assert_eq!((told.key.as_str(), told.most, told.asked), ("child", 0, 0));
 }
 
 #[test]

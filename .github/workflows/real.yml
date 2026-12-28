@@ -39,7 +39,7 @@ jobs:
         run: sudo journalctl -u 'virtax-*' --no-pager | tail -80
 
   build:
-    if: github.ref != 'refs/heads/run/released'
+    if: github.ref != 'refs/heads/run/released' && github.ref != 'refs/heads/run/again'
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     env:
@@ -73,14 +73,16 @@ jobs:
           path: target
           key: target-${{ github.sha }}
 
+  # On run/again: with what an earlier run built, named in real/built-by.
   prove:
     needs: build
+    if: always() && (needs.build.result == 'success' || github.ref == 'refs/heads/run/again')
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - run: gh run download ${{ github.run_id }} -n ours -D ours
+      - run: gh run download "$( [ "$GITHUB_REF" = refs/heads/run/again ] && cat real/built-by || echo "$GITHUB_RUN_ID" )" -n ours -D ours
         env: { GH_TOKEN: "${{ github.token }}" }
       - run: chmod +x ours/* && real/up ours
       - name: Prove

@@ -3,7 +3,7 @@
 # For a throwaway machine alone (a GitHub runner): it changes the host's network and nothing takes it off again.
 set -euo pipefail
 
-ours=${1:-}
+ours=${1:+$(realpath "$1")}
 version=${VIRTAX_VERSION:-0.1.25}
 from=https://storage.googleapis.com/virtax-releases
 here=${REAL_DIR:-$HOME/virtax-real}

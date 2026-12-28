@@ -3185,6 +3185,10 @@ fn seeded_beside(state: &mut proto::State) -> Beside {
 )]
 pub const NOT_MADE: &[(&str, &str)] = &[
     (
+        "ByKey",
+        "of the fourteenth rules, and the fixtures are logs at rules 5: below them it is refused as malformed; apply's limited tests ask for every kind of change with one, and make long random logs of them",
+    ),
+    (
         "Reported::HoldsNothing",
         "of the tenth rules, and the fixtures are logs at rules 5: below them it is refused as a report of nothing, as by every build before",
     ),

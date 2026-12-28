@@ -69,9 +69,11 @@ message OverKeyLimit {
     WHAT_MEMORY = 2;
     WHAT_STORAGE = 3;
   }
-  // The key whose limit it is.
+  // The key asked with.
   string key = 1;
   What what = 2;
+  // Both 0 when the limit is one of a key it was made with: how much others
+  // have under that one is not told.
   uint64 most = 3;
   uint64 asked = 4;
 }

@@ -240,10 +240,16 @@ fn left_of(
     between: &[virtax_cluster::Agreed],
     machine: &str,
 ) -> Vec<String> {
-    let alters = between.iter().any(|agreed| match &agreed.change.change {
-        Some(Change::PlugDevice(plug)) => plug.machine == machine,
-        Some(Change::UnplugDevice(unplug)) => unplug.machine == machine,
-        _ => false,
+    let alters = between.iter().any(|agreed| {
+        let change = match &agreed.change.change {
+            Some(Change::ByKey(by)) => by.change.as_ref().and_then(|by| by.change.as_ref()),
+            change => change.as_ref(),
+        };
+        match change {
+            Some(Change::PlugDevice(plug)) => plug.machine == machine,
+            Some(Change::UnplugDevice(unplug)) => unplug.machine == machine,
+            _ => false,
+        }
     });
     if !alters {
         return disks_of(before, machine);
@@ -954,8 +960,15 @@ fn reached_to_start(
         device::Kind::Block(block) => Some(&block.disk),
         device::Kind::Net(_) => None,
     }));
-    match disks.into_iter().find(|disk| !reached.disk(disk)) {
-        Some(disk) => Err(crate::disk::no_such_disk(disk)),
+    if let Some(disk) = disks.into_iter().find(|disk| !reached.disk(disk)) {
+        return Err(crate::disk::no_such_disk(disk));
+    }
+    let foreign = kinds.iter().find_map(|kind| match kind {
+        device::Kind::Net(net) if !reached.network(&net.network) => Some(&net.network),
+        device::Kind::Net(_) | device::Kind::Block(_) => None,
+    });
+    match foreign {
+        Some(network) => Err(crate::network::no_such_network(network)),
         None => Ok(()),
     }
 }

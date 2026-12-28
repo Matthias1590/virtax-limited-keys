@@ -119,8 +119,10 @@ async fn of_any<T, F: Future<Output = Option<T>>>(
 
 async fn keys(apis: &[Channel], operator: &Proof) -> Vec<ApiKey> {
     of_any("the keys are listed", apis, |api| async move {
-        let listed = access(&api, operator).list_keys(ListKeysRequest::default());
-        Some(listed.await.ok()?.into_inner().keys)
+        let listed = access(&api, operator)
+            .list_keys(ListKeysRequest::default())
+            .await;
+        Some(listed.ok()?.into_inner().keys)
     })
     .await
 }
@@ -183,8 +185,11 @@ async fn asks(api: Channel, limited: Proof, seen: Arc<Seen>) {
                     false => &seen.full,
                 };
                 count.fetch_add(1, Ordering::SeqCst);
-                own.pop();
-                tokio::time::sleep(Duration::from_millis(2)).await;
+                // Room for another, so that keys are being made all the time.
+                match own.pop() {
+                    Some(key) => drop(access.revoke_key(RevokeKeyRequest { key }).await),
+                    None => tokio::time::sleep(Duration::from_millis(2)).await,
+                }
             }
             _ => tokio::time::sleep(Duration::from_millis(20)).await,
         }
@@ -213,12 +218,14 @@ async fn a_revoked_key_makes_nothing_more_while_leaders_come_and_go() {
     let operator = &common::operator(&configs[0]).await;
     for round in 0..ROUNDS {
         let (key, limited) = of_any("a limited key is made", &apis, |api| async move {
-            let made = access(&api, operator).create_key(CreateKeyRequest {
-                limits: limits(),
-                ..Default::default()
-            });
-            let made = made.await.ok()?.into_inner();
-            Some((made.key?.id, Proof::new(&made.secret)?))
+            let made = access(&api, operator)
+                .create_key(CreateKeyRequest {
+                    limits: limits(),
+                    ..Default::default()
+                })
+                .await;
+            let made = made.ok()?.into_inner();
+            Some((made.key?.id, Proof::new(&made.secret).ok()?))
         })
         .await;
         let seen = Arc::new(Seen::default());
@@ -230,10 +237,12 @@ async fn a_revoked_key_makes_nothing_more_while_leaders_come_and_go() {
         }
         let first = leader(&apis, operator, None).await;
         let started = Instant::now();
+        let mut most = 0;
         while started.elapsed() < Duration::from_millis(1500) {
             let all = keys(&apis, operator).await;
             let under = all.iter().filter(|one| one.parent.as_ref() == Some(&key));
-            assert!(under.count() <= MOST_KEYS_UNDER, "round {round}");
+            most = most.max(under.count());
+            assert!(most <= MOST_KEYS_UNDER, "round {round}: {most}");
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
         // The leader goes a different while before the key is revoked each
@@ -242,8 +251,10 @@ async fn a_revoked_key_makes_nothing_more_while_leaders_come_and_go() {
             of_any("the key is revoked", &apis, |api| {
                 let key = key.clone();
                 async move {
-                    let asked = access(&api, operator).revoke_key(RevokeKeyRequest { key });
-                    match asked.await {
+                    let asked = access(&api, operator)
+                        .revoke_key(RevokeKeyRequest { key })
+                        .await;
+                    match asked {
                         Ok(_) => Some(()),
                         // The answer was lost with the leader that agreed it.
                         Err(status) if status.code() == Code::NotFound => Some(()),
@@ -273,11 +284,12 @@ async fn a_revoked_key_makes_nothing_more_while_leaders_come_and_go() {
         );
         let count = |count: &AtomicUsize| count.load(Ordering::SeqCst);
         eprintln!(
-            "round {round}: ctl-{first} killed, ctl-{second} leads; {} keys made, {} refused before the key was revoked, {} after",
+            "round {round}: ctl-{first} killed, ctl-{second} leads; {} keys made and {most} at most at once, {} refused before the key was revoked, {} after",
             count(&seen.made),
             count(&seen.full),
             count(&seen.refused_after)
         );
-        assert!(count(&seen.made) > 0 && count(&seen.refused_after) > 0);
+        assert!(count(&seen.made) > MOST_KEYS_UNDER);
+        assert!(most == MOST_KEYS_UNDER && count(&seen.refused_after) > 0);
     }
 }

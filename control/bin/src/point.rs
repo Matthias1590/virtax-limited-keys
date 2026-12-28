@@ -88,7 +88,9 @@ impl Service for Api {
         let state = self.state();
         let reached = crate::limited::Reached::of(&state);
         let ListAnswer { mut points } = listed(&state, &request);
-        points.retain(|point| reached.point(&point.id));
+        // Whose machine a point is of is told of the caller's own alone.
+        let of = request.of.as_deref().is_none_or(|of| reached.machine(of));
+        points.retain(|point| of && reached.point(&point.id));
         Ok(Response::new(ListAnswer {
             points: points.into_iter().map(Answered::answered).collect(),
         }))

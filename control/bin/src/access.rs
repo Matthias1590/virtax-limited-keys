@@ -607,7 +607,14 @@ impl Service for Api {
     async fn me(&self, request: Request<MeRequest>) -> Result<Response<MeAnswer>, Status> {
         let caller = gate::of(&request)?;
         Ok(Response::new(MeAnswer {
-            person: Some(person_of(self, &caller.person)),
+            person: Some(match crate::limited::key() {
+                None => person_of(self, &caller.person),
+                // Who runs an agent is not for the agent to know.
+                Some(_) => Person {
+                    id: caller.person,
+                    ..Default::default()
+                },
+            }),
             with: Some(match caller.with {
                 With::Session(_) => me_answer::With::Session(true),
                 With::Key(key) => me_answer::With::Key(key),
@@ -679,7 +686,9 @@ impl Service for Api {
         if !crate::limited::sees_key(&self.state(), &id) {
             return Err(no_such_key(&id));
         }
-        self.key(&caller.person, &id).map(Response::new)
+        let state = self.state();
+        self.key(&caller.person, &id)
+            .map(|key| Response::new(crate::limited::told_key(&state, key)))
     }
 
     async fn list_keys(
@@ -699,6 +708,7 @@ impl Service for Api {
             .filter_map(|kept| kept.key.clone())
             .filter(|key| matches(key, matching.as_ref()))
             .filter(|key| crate::limited::sees_key(&state, &key.id))
+            .map(|key| crate::limited::told_key(&state, key))
             .collect();
         Ok(Response::new(ListKeysAnswer { keys }))
     }

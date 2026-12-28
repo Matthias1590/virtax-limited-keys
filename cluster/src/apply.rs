@@ -5085,7 +5085,8 @@ fn create_key(state: &mut State, change: proto::CreateKey) -> Applied {
         return Err(malformed("a key without limits below rules 14"));
     }
     if let Some(parent) = &change.parent {
-        key_at(state, parent, &change.of)?;
+        let parent = key_at(state, parent, &change.of)?;
+        limited::outlasts(parent, change.made.as_ref(), change.expires.as_ref())?;
         if change.limits.is_none() {
             return Err(malformed("the limits of a key made with a key"));
         }

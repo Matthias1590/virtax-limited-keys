@@ -139,7 +139,10 @@ impl<S, B, ResBody> Service<http::Request<B>> for Gated<S>
 where
     S: Service<http::Request<B>, Response = http::Response<ResBody>> + Clone + Send + 'static,
     S::Future: Send + 'static,
-    B: Send + 'static,
+    B: From<tonic::body::Body>
+        + tonic::codegen::Body<Data = tonic::codegen::Bytes, Error: Into<tonic::codegen::StdError>>
+        + Send
+        + 'static,
     ResBody: From<tonic::body::Body>
         + tonic::codegen::Body<Data = tonic::codegen::Bytes, Error = tonic::Status>
         + Send
@@ -192,9 +195,24 @@ where
         match limited {
             None => Box::pin(inner.call(request)),
             Some(key) => {
-                let ended = (self.gate.watch)(key.clone());
+                let mut ended = (self.gate.watch)(key.clone());
+                let asks = (self.gate.watch)(key.clone());
+                let path = request.uri().path().to_owned();
+                let request = request.map(|body| {
+                    B::from(tonic::body::Body::new(crate::limited::Asks::new(
+                        body, asks,
+                    )))
+                });
                 Box::pin(crate::limited::with(key, async move {
-                    let answer = inner.call(request).await?;
+                    let answer = tokio::select! {
+                        answer = inner.call(request) => answer?,
+                        () = &mut ended => return Ok(refused(&path, &unproven())),
+                    };
+                    if let Some(status) = tonic::Status::from_header_map(answer.headers())
+                        && status.code() != tonic::Code::Ok
+                    {
+                        return Ok(crate::limited::told(status).into_http().map(ResBody::from));
+                    }
                     Ok(answer.map(|body| {
                         ResBody::from(tonic::body::Body::new(crate::limited::Until::new(
                             body, ended,
@@ -335,5 +353,94 @@ mod tests {
         assert_eq!(trusted(OPEN, None).await, Some(false));
         assert_eq!(trusted(OPEN, Some("forged")).await, Some(false));
         assert_eq!(trusted(OPEN, Some("signed-in")).await, Some(true));
+    }
+
+    /// A gate for the limited key `limited`, whose end is said by the caller.
+    fn ending() -> (Gate, Arc<tokio::sync::Semaphore>) {
+        let over = Arc::new(tokio::sync::Semaphore::new(0));
+        let ends = Arc::clone(&over);
+        let gate = Gate {
+            watch: Arc::new(move |_| {
+                let ends = Arc::clone(&ends);
+                Box::pin(async move {
+                    let _ = ends.acquire().await;
+                })
+            }),
+            state: Arc::new(|| {
+                let mut state = State::default();
+                let Ok(_) =
+                    state.put::<virtax_cluster::state::Keys>(virtax_cluster::proto::KeptKey {
+                        key: Some(virtax_cluster::proto::ApiKey {
+                            id: String::from("limited"),
+                            limits: Some(virtax_cluster::proto::KeyLimits::default()),
+                            ..Default::default()
+                        }),
+                        hash: hash("limited"),
+                        owns: Vec::new(),
+                    });
+                Arc::new(state)
+            }),
+        };
+        (gate, over)
+    }
+
+    fn exec(body: tonic::body::Body) -> http::Request<tonic::body::Body> {
+        http::Request::builder()
+            .uri("/virtax.control.inside.Inside/Exec")
+            .header("authorization", "Bearer limited")
+            .body(body)
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_call_not_answered_yet_ends_with_its_limited_key() {
+        let (gate, over) = ending();
+        let inner = tower::service_fn(|_: http::Request<tonic::body::Body>| {
+            std::future::pending::<
+                Result<http::Response<tonic::body::Body>, std::convert::Infallible>,
+            >()
+        });
+        let answer = tokio::spawn(gate.layer(inner).call(exec(tonic::body::Body::empty())));
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        assert!(!answer.is_finished());
+        over.close();
+        let answer = answer.await.unwrap().unwrap();
+        let status = tonic::Status::from_header_map(answer.headers()).unwrap();
+        assert_eq!(status.code(), tonic::Code::PermissionDenied);
+    }
+
+    /// A caller that stops reading its answer has it polled no more: what it
+    /// still sends must not go on for that.
+    #[tokio::test]
+    async fn what_a_limited_key_sends_ends_with_it_though_nobody_reads_the_answer() {
+        use http_body_util::BodyExt;
+        let (gate, over) = ending();
+        let (said, mut told) = tokio::sync::mpsc::channel(1);
+        let inner = tower::service_fn(move |request: http::Request<tonic::body::Body>| {
+            let said = said.clone();
+            tokio::spawn(async move {
+                let mut asks = request.into_body();
+                while let Some(Ok(_)) = asks.frame().await {}
+                let _ = said.send(()).await;
+            });
+            async {
+                Ok::<_, std::convert::Infallible>(http::Response::new(tonic::body::Body::empty()))
+            }
+        });
+        let endless = http_body_util::StreamBody::new(tokio_stream::pending::<
+            Result<http_body::Frame<tonic::codegen::Bytes>, tonic::Status>,
+        >());
+        let unread = gate
+            .layer(inner)
+            .call(exec(tonic::body::Body::new(endless)))
+            .await;
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        assert!(told.try_recv().is_err());
+        over.close();
+        tokio::time::timeout(std::time::Duration::from_secs(5), told.recv())
+            .await
+            .expect("what is asked ends")
+            .unwrap();
+        drop(unread);
     }
 }
