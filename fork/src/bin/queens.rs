@@ -7,8 +7,13 @@
 //! boards is kept. Wherever the next queen can stand in more than one place
 //! the machine becomes one machine for each, and each goes on as if its
 //! place had been the only one.
+//!
+//! A machine ends with the number of ways it and its copies found. One that
+//! could not make a copy for each place, or had a copy that didn't say, ends
+//! with [`UNKNOWN`], and so does every machine above it: there is no number
+//! then, rather than a wrong one.
 
-use virtax_fork::{Error, Fork, fork, say, wait};
+use virtax_fork::{Fork, fork, say, wait};
 
 fn free(board: &[usize], n: usize) -> Vec<usize> {
     let attacked = |place: usize| {
@@ -19,7 +24,16 @@ fn free(board: &[usize], n: usize) -> Vec<usize> {
     (0..n).filter(|&place| !attacked(place)).collect()
 }
 
-fn main() -> Result<(), Error> {
+const UNKNOWN: i32 = 255;
+
+fn main() {
+    if let Err(why) = placed() {
+        println!("not counted: {why}");
+        std::process::exit(UNKNOWN);
+    }
+}
+
+fn placed() -> Result<(), Box<dyn std::error::Error>> {
     let n = std::env::args().nth(1).and_then(|n| n.parse().ok()).unwrap_or(4);
     let mut board: Vec<usize> = Vec::new();
     loop {
@@ -36,13 +50,20 @@ fn main() -> Result<(), Error> {
             Fork::Original(copies) => {
                 let mut found = 0;
                 for copy in copies {
-                    found += wait(&copy.expect("the key's limits are too low"))?.code.unwrap_or(0);
+                    let copy = copy.ok_or("the key's limits are too low")?;
+                    match wait(&copy)?.code {
+                        Some(code) if code != UNKNOWN => found += code,
+                        _ => return Err(format!("{copy} has no number").into()),
+                    }
                 }
                 if board.is_empty() {
                     println!("{n} queens: {found} ways");
                     loop {
                         std::thread::park();
                     }
+                }
+                if found >= UNKNOWN {
+                    return Err("more ways than an exit code can tell".into());
                 }
                 std::process::exit(found);
             }

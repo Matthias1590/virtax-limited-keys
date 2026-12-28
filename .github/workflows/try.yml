@@ -6,7 +6,7 @@ name: try
 on:
   workflow_dispatch:
     inputs:
-      queens: { description: "Queens on the chessboard (4 to 6)", default: "5" }
+      queens: { description: "Queens on the chessboard", type: choice, options: ["5", "4"], default: "5" }
 
 permissions:
   contents: read

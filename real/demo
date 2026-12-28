@@ -29,6 +29,7 @@ away
 
 echo "== queens: a machine for every choice"
 template docker.io/library/busybox:1.37 128M "$programs/queens"
-most=20
-shown "exec /bin/queens ${N:-4}" ' ways'
+most=${QUEENS_MOST:-60} # 5 queens come to about 50 machines at once
+shown "exec /bin/queens ${N:-4}" ' ways\|not counted'
+case ${N:-4} in 4) said | grep -q ' 2 ways' ;; 5) said | grep -q ' 10 ways' ;; *) said | grep -q ' ways' ;; esac
 away

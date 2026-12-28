@@ -51,15 +51,25 @@ template docker.io/library/busybox:1.37 128M "$programs/queens"
 
 echo "== a tree as deep as the board"
 most=60
-begin "exec /bin/queens ${N:-5}"
+begin "exec /bin/queens 5"
 started=$SECONDS
 "$programs/forktop" --record >tree &
 top=$!
-until_said ' ways' 400
+until_said ' ways\|not counted' 400
 sleep 2
 kill $top
 said
+said | grep -q '5 queens: 10 ways'
 echo "$(grep -o 'mch_[0-9a-f]*' tree | sort -u | wc -l) machines in all, at most $(awk '/^@/ && $2 > m { m = $2 } END { print m }' tree) at once, $((SECONDS - started)) s"
 echo "-- the tree"
 cat tree
+away
+
+echo "== the same with room for 20 machines, which is too few"
+template docker.io/library/busybox:1.37 128M "$programs/queens"
+most=20
+begin 'exec /bin/queens 5'
+until_said ' ways\|not counted' 400
+said
+said | grep -q 'not counted'
 away
