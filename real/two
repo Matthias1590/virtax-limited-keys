@@ -40,7 +40,9 @@ fi
 echo "made $2"
 echo "ended: $(mfork wait $2)"
 echo "left: $(mfork 4)"
-echo two: held'
+echo two: held
+# Only a machine that runs can be asked what it said.
+while :; do sleep 1; done'
 until_said 'made mch' 120
 copy=$(said | grep -o 'made mch_[0-9a-f]*' | head -1 | cut -d' ' -f2)
 export VIRTAX_API_KEY=$operator

@@ -1,602 +1,628 @@
 == what-if: four ways to shrink a live database, each tried on a copy of it
-mch_e67260d43a56a7845688 has 20000 orders in memory: 4830 KiB
-  mch_888b07ed5729482a8cb8 tried to empty it: 454 KiB, the orders are broken
-  mch_a284a6025dc2a51a0f68 tried to pack each order: 2625 KiB, the orders are intact
-  mch_91d37e4ed5ee4187b690 tried to drop paid orders: 2054 KiB, the orders are broken
-  mch_cdbc7543b196b0699c52 tried to ask the allocator: 4879 KiB, the orders are intact
+mch_e70cb811fb3962bcf3c3 has 20000 orders in memory: 4832 KiB
+  mch_c4cde22d665301669413 tried to empty it: 454 KiB, the orders are broken
+  mch_5ec8d2e05f392521cdda tried to pack each order: 2628 KiB, the orders are intact
+  mch_a042e38a42c200586180 tried to drop paid orders: 2055 KiB, the orders are broken
+  mch_34d7aad3a449469ff9cf tried to ask the allocator: 4881 KiB, the orders are intact
 meanwhile nothing changed here
-done here: pack each order, 2625 KiB, the orders are intact
+done here: pack each order, 2628 KiB, the orders are intact
 what-if is done
 -- the tree
 @1 1
-mch_e67260d43a56a7845688  running  
-@1498 5
-mch_e67260d43a56a7845688  running  
-├─ mch_888b07ed5729482a8cb8  starting  
-├─ mch_a284a6025dc2a51a0f68  starting  
-├─ mch_91d37e4ed5ee4187b690  starting  
-└─ mch_cdbc7543b196b0699c52  starting  
-@1657 5
-mch_e67260d43a56a7845688  running  
-├─ mch_888b07ed5729482a8cb8  starting  
-├─ mch_a284a6025dc2a51a0f68  starting  
-├─ mch_91d37e4ed5ee4187b690  running  
-└─ mch_cdbc7543b196b0699c52  starting  
-@1708 5
-mch_e67260d43a56a7845688  running  
-├─ mch_888b07ed5729482a8cb8  starting  
-├─ mch_a284a6025dc2a51a0f68  running  
-├─ mch_91d37e4ed5ee4187b690  running  
-└─ mch_cdbc7543b196b0699c52  starting  
-@1760 5
-mch_e67260d43a56a7845688  running  
-├─ mch_888b07ed5729482a8cb8  running  
-├─ mch_a284a6025dc2a51a0f68  running  
-├─ mch_91d37e4ed5ee4187b690  running  
-└─ mch_cdbc7543b196b0699c52  starting  
-@1865 5
-mch_e67260d43a56a7845688  running  
-├─ mch_888b07ed5729482a8cb8  running  
-├─ mch_a284a6025dc2a51a0f68  running  
-├─ mch_91d37e4ed5ee4187b690  running  
-└─ mch_cdbc7543b196b0699c52  running  
-@3168 5
-mch_e67260d43a56a7845688  running  
-├─ mch_888b07ed5729482a8cb8  running  454 broken
-├─ mch_a284a6025dc2a51a0f68  running  
-├─ mch_91d37e4ed5ee4187b690  running  
-└─ mch_cdbc7543b196b0699c52  running  
-@3325 5
-mch_e67260d43a56a7845688  running  
-├─ mch_888b07ed5729482a8cb8  ended with 0  454 broken
-├─ mch_a284a6025dc2a51a0f68  running  
-├─ mch_91d37e4ed5ee4187b690  running  
-└─ mch_cdbc7543b196b0699c52  running  
-@3887 4
-mch_e67260d43a56a7845688  running  
-├─ mch_a284a6025dc2a51a0f68  running  2625 intact
-├─ mch_91d37e4ed5ee4187b690  running  2054 broken
-└─ mch_cdbc7543b196b0699c52  running  4879 intact
-@4044 4
-mch_e67260d43a56a7845688  running  
-├─ mch_a284a6025dc2a51a0f68  running  2625 intact
-├─ mch_91d37e4ed5ee4187b690  running  2054 broken
-└─ mch_cdbc7543b196b0699c52  ended with 0  4879 intact
-@4095 4
-mch_e67260d43a56a7845688  running  
-├─ mch_a284a6025dc2a51a0f68  ended with 0  2625 intact
-├─ mch_91d37e4ed5ee4187b690  ended with 0  2054 broken
-└─ mch_cdbc7543b196b0699c52  ended with 0  4879 intact
-@4230 2
-mch_e67260d43a56a7845688  running  
-└─ mch_cdbc7543b196b0699c52  ended with 0  4879 intact
-@4282 1
-mch_e67260d43a56a7845688  running  
+mch_e70cb811fb3962bcf3c3  running  
+@1198 5
+mch_e70cb811fb3962bcf3c3  running  
+├─ mch_c4cde22d665301669413  starting  
+├─ mch_5ec8d2e05f392521cdda  starting  
+├─ mch_a042e38a42c200586180  starting  
+└─ mch_34d7aad3a449469ff9cf  starting  
+@1408 5
+mch_e70cb811fb3962bcf3c3  running  
+├─ mch_c4cde22d665301669413  starting  
+├─ mch_5ec8d2e05f392521cdda  running  
+├─ mch_a042e38a42c200586180  starting  
+└─ mch_34d7aad3a449469ff9cf  running  
+@1461 5
+mch_e70cb811fb3962bcf3c3  running  
+├─ mch_c4cde22d665301669413  running  
+├─ mch_5ec8d2e05f392521cdda  running  
+├─ mch_a042e38a42c200586180  running  
+└─ mch_34d7aad3a449469ff9cf  running  
+@2970 5
+mch_e70cb811fb3962bcf3c3  running  
+├─ mch_c4cde22d665301669413  running  454 broken
+├─ mch_5ec8d2e05f392521cdda  running  
+├─ mch_a042e38a42c200586180  running  
+└─ mch_34d7aad3a449469ff9cf  running  
+@3183 5
+mch_e70cb811fb3962bcf3c3  running  
+├─ mch_c4cde22d665301669413  ended with 0  454 broken
+├─ mch_5ec8d2e05f392521cdda  running  
+├─ mch_a042e38a42c200586180  running  
+└─ mch_34d7aad3a449469ff9cf  running  
+@3301 4
+mch_e70cb811fb3962bcf3c3  running  
+├─ mch_5ec8d2e05f392521cdda  running  
+├─ mch_a042e38a42c200586180  running  
+└─ mch_34d7aad3a449469ff9cf  running  
+@3508 4
+mch_e70cb811fb3962bcf3c3  running  
+├─ mch_5ec8d2e05f392521cdda  running  
+├─ mch_a042e38a42c200586180  running  
+└─ mch_34d7aad3a449469ff9cf  running  4881 intact
+@3771 4
+mch_e70cb811fb3962bcf3c3  running  
+├─ mch_5ec8d2e05f392521cdda  running  
+├─ mch_a042e38a42c200586180  running  2055 broken
+└─ mch_34d7aad3a449469ff9cf  ended with 0  4881 intact
+@3823 4
+mch_e70cb811fb3962bcf3c3  running  
+├─ mch_5ec8d2e05f392521cdda  running  2628 intact
+├─ mch_a042e38a42c200586180  running  2055 broken
+└─ mch_34d7aad3a449469ff9cf  ended with 0  4881 intact
+@4089 4
+mch_e70cb811fb3962bcf3c3  running  
+├─ mch_5ec8d2e05f392521cdda  ended with 0  2628 intact
+├─ mch_a042e38a42c200586180  ended with 0  2055 broken
+└─ mch_34d7aad3a449469ff9cf  ended with 0  4881 intact
+@4245 2
+mch_e70cb811fb3962bcf3c3  running  
+└─ mch_34d7aad3a449469ff9cf  ended with 0  4881 intact
+@4296 1
+mch_e70cb811fb3962bcf3c3  running  
 == queens: a machine for every choice
 4 queens: 2 ways
 -- the tree
 @1 1
-mch_fe8acf17ff2813b65b07  running  
-@260 5
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  starting  
-├─ mch_383fb34dce4c9c213166  starting  
-├─ mch_15c6e6da1a414a3ee221  starting  
-└─ mch_31c7ca3a16e75a93aeac  starting  
-@421 5
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  
-├─ mch_383fb34dce4c9c213166  starting  
-├─ mch_15c6e6da1a414a3ee221  starting  
-└─ mch_31c7ca3a16e75a93aeac  starting  
-@532 5
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  
-├─ mch_383fb34dce4c9c213166  starting  
-├─ mch_15c6e6da1a414a3ee221  starting  
-└─ mch_31c7ca3a16e75a93aeac  running  
-@584 5
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  
-├─ mch_383fb34dce4c9c213166  running  
-├─ mch_15c6e6da1a414a3ee221  running  
-└─ mch_31c7ca3a16e75a93aeac  running  
-@896 5
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-├─ mch_383fb34dce4c9c213166  running  
-├─ mch_15c6e6da1a414a3ee221  running  
-└─ mch_31c7ca3a16e75a93aeac  running  
-@949 5
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-├─ mch_383fb34dce4c9c213166  running  2
-├─ mch_15c6e6da1a414a3ee221  running  
-└─ mch_31c7ca3a16e75a93aeac  running  
-@1154 5
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-├─ mch_383fb34dce4c9c213166  running  2
-├─ mch_15c6e6da1a414a3ee221  running  3
-└─ mch_31c7ca3a16e75a93aeac  running  4
-@2089 11
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  ├─ mch_96a8b517f43dbf71a16c  starting  
-│  └─ mch_de71ddd9fabebd8d0474  starting  
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  starting  
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  starting  
-└─ mch_31c7ca3a16e75a93aeac  running  4
-   ├─ mch_a6d2756ab34e99a077fc  starting  
-   └─ mch_add0bade389fc7bcf9d1  starting  
-@2663 11
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  ├─ mch_96a8b517f43dbf71a16c  running  
-│  └─ mch_de71ddd9fabebd8d0474  starting  
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  starting  
-└─ mch_31c7ca3a16e75a93aeac  running  4
-   ├─ mch_a6d2756ab34e99a077fc  starting  
-   └─ mch_add0bade389fc7bcf9d1  running  
-@2715 11
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  ├─ mch_96a8b517f43dbf71a16c  running  
-│  └─ mch_de71ddd9fabebd8d0474  starting  
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  
-└─ mch_31c7ca3a16e75a93aeac  running  4
-   ├─ mch_a6d2756ab34e99a077fc  running  
-   └─ mch_add0bade389fc7bcf9d1  running  
-@2767 11
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  ├─ mch_96a8b517f43dbf71a16c  running  
-│  └─ mch_de71ddd9fabebd8d0474  running  
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  
-└─ mch_31c7ca3a16e75a93aeac  running  4
-   ├─ mch_a6d2756ab34e99a077fc  running  
-   └─ mch_add0bade389fc7bcf9d1  running  
-@3026 11
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  ├─ mch_96a8b517f43dbf71a16c  running  1 3
-│  └─ mch_de71ddd9fabebd8d0474  running  
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  
-└─ mch_31c7ca3a16e75a93aeac  running  4
-   ├─ mch_a6d2756ab34e99a077fc  running  4 1
-   └─ mch_add0bade389fc7bcf9d1  running  4 2
-@3182 11
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  ├─ mch_96a8b517f43dbf71a16c  running  1 3
-│  └─ mch_de71ddd9fabebd8d0474  running  
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  
-└─ mch_31c7ca3a16e75a93aeac  running  4
-   ├─ mch_a6d2756ab34e99a077fc  running  4 1
-   └─ mch_add0bade389fc7bcf9d1  running  4 2
-@3360 11
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  ├─ mch_96a8b517f43dbf71a16c  running  1 3
-│  └─ mch_de71ddd9fabebd8d0474  running  1 4
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-└─ mch_31c7ca3a16e75a93aeac  running  4
-   ├─ mch_a6d2756ab34e99a077fc  running  4 1
-   └─ mch_add0bade389fc7bcf9d1  running  4 2
-@3478 12
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  ├─ mch_96a8b517f43dbf71a16c  ended with 0  1 3
-│  └─ mch_de71ddd9fabebd8d0474  running  1 4
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-└─ mch_31c7ca3a16e75a93aeac  running  4
-   ├─ mch_a6d2756ab34e99a077fc  running  4 1
-   │  └─ mch_d97597ab2b1551f12530  starting  
-   └─ mch_add0bade389fc7bcf9d1  ended with 0  4 2
-@3636 11
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  └─ mch_de71ddd9fabebd8d0474  running  1 4
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-└─ mch_31c7ca3a16e75a93aeac  running  4
-   ├─ mch_a6d2756ab34e99a077fc  running  4 1
-   │  └─ mch_d97597ab2b1551f12530  starting  
-   └─ mch_add0bade389fc7bcf9d1  ended with 0  4 2
-@3791 12
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  └─ mch_de71ddd9fabebd8d0474  running  1 4
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  starting  
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-└─ mch_31c7ca3a16e75a93aeac  running  4
-   ├─ mch_a6d2756ab34e99a077fc  running  4 1
-   │  └─ mch_d97597ab2b1551f12530  starting  
-   └─ mch_add0bade389fc7bcf9d1  ended with 0  4 2
-@4024 12
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  └─ mch_de71ddd9fabebd8d0474  running  1 4
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  starting  
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-└─ mch_31c7ca3a16e75a93aeac  running  4
-   ├─ mch_a6d2756ab34e99a077fc  running  4 1
-   │  └─ mch_d97597ab2b1551f12530  running  
-   └─ mch_add0bade389fc7bcf9d1  ended with 0  4 2
-@4077 13
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  └─ mch_de71ddd9fabebd8d0474  running  1 4
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  starting  
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  starting  
-└─ mch_31c7ca3a16e75a93aeac  running  4
-   ├─ mch_a6d2756ab34e99a077fc  running  4 1
-   │  └─ mch_d97597ab2b1551f12530  running  
-   └─ mch_add0bade389fc7bcf9d1  ended with 0  4 2
-@4131 14
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  └─ mch_de71ddd9fabebd8d0474  running  1 4
-│     └─ mch_11968ff240e763387671  starting  
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  starting  
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  starting  
-└─ mch_31c7ca3a16e75a93aeac  running  4
-   ├─ mch_a6d2756ab34e99a077fc  running  4 1
-   │  └─ mch_d97597ab2b1551f12530  running  
-   └─ mch_add0bade389fc7bcf9d1  ended with 0  4 2
-@4288 14
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  └─ mch_de71ddd9fabebd8d0474  running  1 4
-│     └─ mch_11968ff240e763387671  starting  
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  running  
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  starting  
-└─ mch_31c7ca3a16e75a93aeac  running  4
-   ├─ mch_a6d2756ab34e99a077fc  running  4 1
-   │  └─ mch_d97597ab2b1551f12530  running  
-   └─ mch_add0bade389fc7bcf9d1  ended with 0  4 2
-@4341 14
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  └─ mch_de71ddd9fabebd8d0474  running  1 4
-│     └─ mch_11968ff240e763387671  starting  
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  running  
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  running  
-└─ mch_31c7ca3a16e75a93aeac  running  4
-   ├─ mch_a6d2756ab34e99a077fc  running  4 1
-   │  └─ mch_d97597ab2b1551f12530  running  4 1 3
-   └─ mch_add0bade389fc7bcf9d1  ended with 0  4 2
-@4582 14
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  └─ mch_de71ddd9fabebd8d0474  running  1 4
-│     └─ mch_11968ff240e763387671  running  
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  running  
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  running  
-└─ mch_31c7ca3a16e75a93aeac  running  4
-   ├─ mch_a6d2756ab34e99a077fc  running  4 1
-   │  └─ mch_d97597ab2b1551f12530  running  4 1 3
-   └─ mch_add0bade389fc7bcf9d1  ended with 0  4 2
-@4793 14
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  └─ mch_de71ddd9fabebd8d0474  running  1 4
-│     └─ mch_11968ff240e763387671  running  
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  running  2 4 1
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  running  3 1 4
-└─ mch_31c7ca3a16e75a93aeac  running  4
-   ├─ mch_a6d2756ab34e99a077fc  running  4 1
-   │  └─ mch_d97597ab2b1551f12530  ended with 0  4 1 3
-   └─ mch_add0bade389fc7bcf9d1  ended with 0  4 2
-@4845 13
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  └─ mch_de71ddd9fabebd8d0474  running  1 4
-│     └─ mch_11968ff240e763387671  running  
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  running  2 4 1
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  running  3 1 4
-└─ mch_31c7ca3a16e75a93aeac  running  4
-   ├─ mch_a6d2756ab34e99a077fc  running  4 1
-   └─ mch_add0bade389fc7bcf9d1  ended with 0  4 2
-@5090 13
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  └─ mch_de71ddd9fabebd8d0474  running  1 4
-│     └─ mch_11968ff240e763387671  running  1 4 2
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  running  2 4 1
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  running  3 1 4
-└─ mch_31c7ca3a16e75a93aeac  running  4
-   ├─ mch_a6d2756ab34e99a077fc  running  4 1
-   └─ mch_add0bade389fc7bcf9d1  ended with 0  4 2
-@5142 14
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  └─ mch_de71ddd9fabebd8d0474  running  1 4
-│     └─ mch_11968ff240e763387671  running  1 4 2
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  running  2 4 1
-│        └─ mch_7f3635fea01d18e12b00  starting  
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  running  3 1 4
-└─ mch_31c7ca3a16e75a93aeac  running  4
-   ├─ mch_a6d2756ab34e99a077fc  ended with 0  4 1
-   └─ mch_add0bade389fc7bcf9d1  ended with 0  4 2
-@5359 15
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  └─ mch_de71ddd9fabebd8d0474  running  1 4
-│     └─ mch_11968ff240e763387671  running  1 4 2
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  running  2 4 1
-│        └─ mch_7f3635fea01d18e12b00  starting  
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  running  3 1 4
-│        └─ mch_74b4ad67e2e3c7526d42  starting  
-└─ mch_31c7ca3a16e75a93aeac  running  4
-   ├─ mch_a6d2756ab34e99a077fc  ended with 0  4 1
-   └─ mch_add0bade389fc7bcf9d1  ended with 0  4 2
-@5516 14
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  └─ mch_de71ddd9fabebd8d0474  running  1 4
-│     └─ mch_11968ff240e763387671  running  1 4 2
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  running  2 4 1
-│        └─ mch_7f3635fea01d18e12b00  starting  
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  running  3 1 4
-│        └─ mch_74b4ad67e2e3c7526d42  starting  
-└─ mch_31c7ca3a16e75a93aeac  running  4
-   └─ mch_add0bade389fc7bcf9d1  ended with 0  4 2
-@5567 14
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  └─ mch_de71ddd9fabebd8d0474  running  1 4
-│     └─ mch_11968ff240e763387671  ended with 0  1 4 2
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  running  2 4 1
-│        └─ mch_7f3635fea01d18e12b00  running  
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  running  3 1 4
-│        └─ mch_74b4ad67e2e3c7526d42  starting  
-└─ mch_31c7ca3a16e75a93aeac  running  4
-   └─ mch_add0bade389fc7bcf9d1  ended with 0  4 2
-@5618 12
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  └─ mch_de71ddd9fabebd8d0474  running  1 4
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  running  2 4 1
-│        └─ mch_7f3635fea01d18e12b00  running  
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  running  3 1 4
-│        └─ mch_74b4ad67e2e3c7526d42  starting  
-└─ mch_31c7ca3a16e75a93aeac  running  4
-@5724 12
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  └─ mch_de71ddd9fabebd8d0474  running  1 4
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  running  2 4 1
-│        └─ mch_7f3635fea01d18e12b00  running  
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  running  3 1 4
-│        └─ mch_74b4ad67e2e3c7526d42  running  
-└─ mch_31c7ca3a16e75a93aeac  running  4
-@5971 12
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  └─ mch_de71ddd9fabebd8d0474  running  1 4
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  running  2 4 1
-│        └─ mch_7f3635fea01d18e12b00  running  2 4 1 3
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  running  3 1 4
-│        └─ mch_74b4ad67e2e3c7526d42  running  
-└─ mch_31c7ca3a16e75a93aeac  running  4
-@6024 12
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-│  └─ mch_de71ddd9fabebd8d0474  ended with 0  1 4
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  running  2 4 1
-│        └─ mch_7f3635fea01d18e12b00  running  2 4 1 3
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  running  3 1 4
-│        └─ mch_74b4ad67e2e3c7526d42  running  
-└─ mch_31c7ca3a16e75a93aeac  ended with 0  4
-@6076 11
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  running  2 4 1
-│        └─ mch_7f3635fea01d18e12b00  running  2 4 1 3
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  running  3 1 4
-│        └─ mch_74b4ad67e2e3c7526d42  running  
-└─ mch_31c7ca3a16e75a93aeac  ended with 0  4
-@6182 11
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  running  2 4 1
-│        └─ mch_7f3635fea01d18e12b00  ended with 1  2 4 1 3
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  running  3 1 4
-│        └─ mch_74b4ad67e2e3c7526d42  running  3 1 4 2
-└─ mch_31c7ca3a16e75a93aeac  ended with 0  4
-@6289 10
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  running  1
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  running  2 4 1
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  running  3 1 4
-│        └─ mch_74b4ad67e2e3c7526d42  running  3 1 4 2
-└─ mch_31c7ca3a16e75a93aeac  ended with 0  4
-@6342 10
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_1b4cdec761e1d5aa0bb3  ended with 0  1
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  running  2 4 1
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  running  3 1 4
-│        └─ mch_74b4ad67e2e3c7526d42  running  3 1 4 2
-└─ mch_31c7ca3a16e75a93aeac  ended with 0  4
-@6395 9
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  running  2 4 1
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  running  3 1 4
-│        └─ mch_74b4ad67e2e3c7526d42  ended with 1  3 1 4 2
-└─ mch_31c7ca3a16e75a93aeac  ended with 0  4
-@6500 8
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  ended with 1  2 4 1
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  running  3 1 4
-└─ mch_31c7ca3a16e75a93aeac  ended with 0  4
-@6656 8
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-│     └─ mch_ede880f35389bb9d1e95  ended with 1  2 4 1
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  ended with 1  3 1 4
-└─ mch_31c7ca3a16e75a93aeac  ended with 0  4
-@6708 7
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  running  2 4
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-│     └─ mch_319ce9ff940f4ca74479  ended with 1  3 1 4
-└─ mch_31c7ca3a16e75a93aeac  ended with 0  4
-@6864 6
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  ended with 1  2 4
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  running  3 1
-└─ mch_31c7ca3a16e75a93aeac  ended with 0  4
-@6967 6
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_383fb34dce4c9c213166  running  2
-│  └─ mch_f288485cf1cf45744ae5  ended with 1  2 4
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  ended with 1  3 1
-└─ mch_31c7ca3a16e75a93aeac  ended with 0  4
-@7019 5
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_383fb34dce4c9c213166  running  2
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  ended with 1  3 1
-└─ mch_31c7ca3a16e75a93aeac  ended with 0  4
-@7122 4
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_15c6e6da1a414a3ee221  running  3
-│  └─ mch_23c4af57aeebb1d7ee19  ended with 1  3 1
-└─ mch_31c7ca3a16e75a93aeac  ended with 0  4
-@7277 3
-mch_fe8acf17ff2813b65b07  running  
-├─ mch_15c6e6da1a414a3ee221  running  3
-└─ mch_31c7ca3a16e75a93aeac  ended with 0  4
-@7433 2
-mch_fe8acf17ff2813b65b07  running  
-└─ mch_31c7ca3a16e75a93aeac  ended with 0  4
-@7485 1
-mch_fe8acf17ff2813b65b07  running  
+mch_7c49074ba27986be3bea  running  
+@266 5
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  starting  
+├─ mch_a532fdbc025dd45a6583  starting  
+├─ mch_382b6de3a9c43a39afd1  starting  
+└─ mch_92cd093dba037bb4e231  starting  
+@527 5
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  starting  
+├─ mch_a532fdbc025dd45a6583  running  
+├─ mch_382b6de3a9c43a39afd1  starting  
+└─ mch_92cd093dba037bb4e231  starting  
+@579 5
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  
+├─ mch_a532fdbc025dd45a6583  running  
+├─ mch_382b6de3a9c43a39afd1  running  
+└─ mch_92cd093dba037bb4e231  running  
+@842 5
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  
+├─ mch_a532fdbc025dd45a6583  running  2
+├─ mch_382b6de3a9c43a39afd1  running  
+└─ mch_92cd093dba037bb4e231  running  
+@1097 6
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  starting  
+├─ mch_382b6de3a9c43a39afd1  running  3
+└─ mch_92cd093dba037bb4e231  running  4
+@1306 6
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  
+├─ mch_382b6de3a9c43a39afd1  running  3
+└─ mch_92cd093dba037bb4e231  running  4
+@1708 6
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+├─ mch_382b6de3a9c43a39afd1  running  3
+└─ mch_92cd093dba037bb4e231  running  4
+@1760 11
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  ├─ mch_1fec67620187b444ddd2  starting  
+│  └─ mch_beb495e1b1307d1c4a85  starting  
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  starting  
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  starting  
+   └─ mch_47d85ec0be6230f94548  starting  
+@2073 11
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  ├─ mch_1fec67620187b444ddd2  starting  
+│  └─ mch_beb495e1b1307d1c4a85  starting  
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  starting  
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  running  
+   └─ mch_47d85ec0be6230f94548  starting  
+@2179 11
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  ├─ mch_1fec67620187b444ddd2  starting  
+│  └─ mch_beb495e1b1307d1c4a85  starting  
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  running  
+   └─ mch_47d85ec0be6230f94548  starting  
+@2283 11
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  ├─ mch_1fec67620187b444ddd2  starting  
+│  └─ mch_beb495e1b1307d1c4a85  starting  
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  running  
+   └─ mch_47d85ec0be6230f94548  running  
+@2336 11
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  ├─ mch_1fec67620187b444ddd2  running  
+│  └─ mch_beb495e1b1307d1c4a85  running  
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  running  
+   └─ mch_47d85ec0be6230f94548  running  
+@2537 12
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  ├─ mch_1fec67620187b444ddd2  running  
+│  └─ mch_beb495e1b1307d1c4a85  running  
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  starting  
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  running  4 1
+   └─ mch_47d85ec0be6230f94548  running  
+@2694 12
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  ├─ mch_1fec67620187b444ddd2  running  
+│  └─ mch_beb495e1b1307d1c4a85  running  
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  starting  
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  running  4 1
+   └─ mch_47d85ec0be6230f94548  running  
+@2746 12
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  ├─ mch_1fec67620187b444ddd2  running  
+│  └─ mch_beb495e1b1307d1c4a85  running  
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  starting  
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  running  4 1
+   └─ mch_47d85ec0be6230f94548  running  4 2
+@2872 12
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  ├─ mch_1fec67620187b444ddd2  running  
+│  └─ mch_beb495e1b1307d1c4a85  running  
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  running  
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  running  4 1
+   └─ mch_47d85ec0be6230f94548  running  4 2
+@2924 12
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  ├─ mch_1fec67620187b444ddd2  running  1 3
+│  └─ mch_beb495e1b1307d1c4a85  running  1 4
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  running  
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  running  4 1
+   └─ mch_47d85ec0be6230f94548  running  4 2
+@3085 13
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  ├─ mch_1fec67620187b444ddd2  running  1 3
+│  └─ mch_beb495e1b1307d1c4a85  running  1 4
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  running  
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  running  4 1
+   │  └─ mch_439e8c6b269c9c4f71f5  starting  
+   └─ mch_47d85ec0be6230f94548  running  4 2
+@3389 13
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  ├─ mch_1fec67620187b444ddd2  running  1 3
+│  └─ mch_beb495e1b1307d1c4a85  running  1 4
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  running  2 4 1
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  running  4 1
+   │  └─ mch_439e8c6b269c9c4f71f5  starting  
+   └─ mch_47d85ec0be6230f94548  ended  4 2
+@3441 14
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  ├─ mch_1fec67620187b444ddd2  running  1 3
+│  └─ mch_beb495e1b1307d1c4a85  running  1 4
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  running  2 4 1
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+│     └─ mch_d4061be8f0de81358cef  starting  
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  running  4 1
+   │  └─ mch_439e8c6b269c9c4f71f5  running  
+   └─ mch_47d85ec0be6230f94548  ended  4 2
+@3674 14
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  ├─ mch_1fec67620187b444ddd2  ended  1 3
+│  └─ mch_beb495e1b1307d1c4a85  running  1 4
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  running  2 4 1
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+│     └─ mch_d4061be8f0de81358cef  starting  
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  running  4 1
+   │  └─ mch_439e8c6b269c9c4f71f5  running  
+   └─ mch_47d85ec0be6230f94548  ended  4 2
+@3726 15
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  ├─ mch_1fec67620187b444ddd2  ended  1 3
+│  └─ mch_beb495e1b1307d1c4a85  running  1 4
+│     └─ mch_2d0485857eafb05974fb  starting  
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  running  2 4 1
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+│     └─ mch_d4061be8f0de81358cef  running  
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  running  4 1
+   │  └─ mch_439e8c6b269c9c4f71f5  running  
+   └─ mch_47d85ec0be6230f94548  ended  4 2
+@3830 14
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  └─ mch_beb495e1b1307d1c4a85  running  1 4
+│     └─ mch_2d0485857eafb05974fb  starting  
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  running  2 4 1
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+│     └─ mch_d4061be8f0de81358cef  running  
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  running  4 1
+   │  └─ mch_439e8c6b269c9c4f71f5  running  
+   └─ mch_47d85ec0be6230f94548  ended  4 2
+@3921 14
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  └─ mch_beb495e1b1307d1c4a85  running  1 4
+│     └─ mch_2d0485857eafb05974fb  starting  
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  running  2 4 1
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+│     └─ mch_d4061be8f0de81358cef  running  
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  running  4 1
+   │  └─ mch_439e8c6b269c9c4f71f5  running  4 1 3
+   └─ mch_47d85ec0be6230f94548  ended  4 2
+@3975 15
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  └─ mch_beb495e1b1307d1c4a85  running  1 4
+│     └─ mch_2d0485857eafb05974fb  starting  
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  running  2 4 1
+│        └─ mch_83493b2fcf98616b60f1  starting  
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+│     └─ mch_d4061be8f0de81358cef  running  
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  running  4 1
+   │  └─ mch_439e8c6b269c9c4f71f5  running  4 1 3
+   └─ mch_47d85ec0be6230f94548  ended  4 2
+@4026 15
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  └─ mch_beb495e1b1307d1c4a85  running  1 4
+│     └─ mch_2d0485857eafb05974fb  running  
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  running  2 4 1
+│        └─ mch_83493b2fcf98616b60f1  starting  
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+│     └─ mch_d4061be8f0de81358cef  running  
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  running  4 1
+   │  └─ mch_439e8c6b269c9c4f71f5  running  4 1 3
+   └─ mch_47d85ec0be6230f94548  ended  4 2
+@4130 15
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  └─ mch_beb495e1b1307d1c4a85  running  1 4
+│     └─ mch_2d0485857eafb05974fb  running  
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  running  2 4 1
+│        └─ mch_83493b2fcf98616b60f1  running  
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+│     └─ mch_d4061be8f0de81358cef  running  
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  running  4 1
+   │  └─ mch_439e8c6b269c9c4f71f5  running  4 1 3
+   └─ mch_47d85ec0be6230f94548  ended  4 2
+@4182 15
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  └─ mch_beb495e1b1307d1c4a85  running  1 4
+│     └─ mch_2d0485857eafb05974fb  running  
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  running  2 4 1
+│        └─ mch_83493b2fcf98616b60f1  running  
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+│     └─ mch_d4061be8f0de81358cef  running  3 1 4
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  running  4 1
+   │  └─ mch_439e8c6b269c9c4f71f5  running  4 1 3
+   └─ mch_47d85ec0be6230f94548  ended  4 2
+@4237 15
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  └─ mch_beb495e1b1307d1c4a85  running  1 4
+│     └─ mch_2d0485857eafb05974fb  running  
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  running  2 4 1
+│        └─ mch_83493b2fcf98616b60f1  running  
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+│     └─ mch_d4061be8f0de81358cef  running  3 1 4
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  running  4 1
+   │  └─ mch_439e8c6b269c9c4f71f5  ended  4 1 3
+   └─ mch_47d85ec0be6230f94548  ended  4 2
+@4289 14
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  └─ mch_beb495e1b1307d1c4a85  running  1 4
+│     └─ mch_2d0485857eafb05974fb  running  
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  running  2 4 1
+│        └─ mch_83493b2fcf98616b60f1  running  
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+│     └─ mch_d4061be8f0de81358cef  running  3 1 4
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  running  4 1
+   └─ mch_47d85ec0be6230f94548  ended  4 2
+@4498 15
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  └─ mch_beb495e1b1307d1c4a85  running  1 4
+│     └─ mch_2d0485857eafb05974fb  running  1 4 2
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  running  2 4 1
+│        └─ mch_83493b2fcf98616b60f1  running  
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+│     └─ mch_d4061be8f0de81358cef  running  3 1 4
+│        └─ mch_fada7b52be52418ef07a  starting  
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  running  4 1
+   └─ mch_47d85ec0be6230f94548  ended  4 2
+@4550 15
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  └─ mch_beb495e1b1307d1c4a85  running  1 4
+│     └─ mch_2d0485857eafb05974fb  running  1 4 2
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  running  2 4 1
+│        └─ mch_83493b2fcf98616b60f1  running  2 4 1 3
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+│     └─ mch_d4061be8f0de81358cef  running  3 1 4
+│        └─ mch_fada7b52be52418ef07a  starting  
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  ended  4 1
+   └─ mch_47d85ec0be6230f94548  ended  4 2
+@4707 15
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  └─ mch_beb495e1b1307d1c4a85  running  1 4
+│     └─ mch_2d0485857eafb05974fb  running  1 4 2
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  running  2 4 1
+│        └─ mch_83493b2fcf98616b60f1  running  2 4 1 3
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+│     └─ mch_d4061be8f0de81358cef  running  3 1 4
+│        └─ mch_fada7b52be52418ef07a  running  
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  ended  4 1
+   └─ mch_47d85ec0be6230f94548  ended  4 2
+@4811 15
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  └─ mch_beb495e1b1307d1c4a85  running  1 4
+│     └─ mch_2d0485857eafb05974fb  ended  1 4 2
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  running  2 4 1
+│        └─ mch_83493b2fcf98616b60f1  ended  2 4 1 3
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+│     └─ mch_d4061be8f0de81358cef  running  3 1 4
+│        └─ mch_fada7b52be52418ef07a  running  
+└─ mch_92cd093dba037bb4e231  running  4
+   ├─ mch_9edcd150af0926042d8f  ended  4 1
+   └─ mch_47d85ec0be6230f94548  ended  4 2
+@4862 13
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  └─ mch_beb495e1b1307d1c4a85  running  1 4
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  running  2 4 1
+│        └─ mch_83493b2fcf98616b60f1  ended  2 4 1 3
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+│     └─ mch_d4061be8f0de81358cef  running  3 1 4
+│        └─ mch_fada7b52be52418ef07a  running  
+└─ mch_92cd093dba037bb4e231  running  4
+   └─ mch_47d85ec0be6230f94548  ended  4 2
+@4914 11
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  └─ mch_beb495e1b1307d1c4a85  running  1 4
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  running  2 4 1
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+│     └─ mch_d4061be8f0de81358cef  running  3 1 4
+│        └─ mch_fada7b52be52418ef07a  running  
+└─ mch_92cd093dba037bb4e231  running  4
+@5124 11
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+│  └─ mch_beb495e1b1307d1c4a85  ended  1 4
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  ended  2 4 1
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+│     └─ mch_d4061be8f0de81358cef  running  3 1 4
+│        └─ mch_fada7b52be52418ef07a  running  3 1 4 2
+└─ mch_92cd093dba037bb4e231  ended  4
+@5231 10
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  ended  2 4 1
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+│     └─ mch_d4061be8f0de81358cef  running  3 1 4
+│        └─ mch_fada7b52be52418ef07a  running  3 1 4 2
+└─ mch_92cd093dba037bb4e231  ended  4
+@5283 10
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+│     └─ mch_0264e46fa5729623a121  ended  2 4 1
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+│     └─ mch_d4061be8f0de81358cef  running  3 1 4
+│        └─ mch_fada7b52be52418ef07a  ended  3 1 4 2
+└─ mch_92cd093dba037bb4e231  ended  4
+@5335 9
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  running  1
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+│     └─ mch_d4061be8f0de81358cef  running  3 1 4
+│        └─ mch_fada7b52be52418ef07a  ended  3 1 4 2
+└─ mch_92cd093dba037bb4e231  ended  4
+@5388 8
+mch_7c49074ba27986be3bea  running  
+├─ mch_a58ef5337a5e596fa977  ended  1
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  running  2 4
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+│     └─ mch_d4061be8f0de81358cef  running  3 1 4
+└─ mch_92cd093dba037bb4e231  ended  4
+@5546 7
+mch_7c49074ba27986be3bea  running  
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  ended  2 4
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+│     └─ mch_d4061be8f0de81358cef  ended  3 1 4
+└─ mch_92cd093dba037bb4e231  ended  4
+@5797 6
+mch_7c49074ba27986be3bea  running  
+├─ mch_a532fdbc025dd45a6583  running  2
+│  └─ mch_eb83a2f19b6aa6eaf415  ended  2 4
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+└─ mch_92cd093dba037bb4e231  ended  4
+@5850 5
+mch_7c49074ba27986be3bea  running  
+├─ mch_a532fdbc025dd45a6583  running  2
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  running  3 1
+└─ mch_92cd093dba037bb4e231  ended  4
+@5902 5
+mch_7c49074ba27986be3bea  running  
+├─ mch_a532fdbc025dd45a6583  running  2
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  ended  3 1
+└─ mch_92cd093dba037bb4e231  ended  4
+@6034 5
+mch_7c49074ba27986be3bea  running  
+├─ mch_a532fdbc025dd45a6583  ended  2
+├─ mch_382b6de3a9c43a39afd1  running  3
+│  └─ mch_b0a825f20b1b7a0695eb  ended  3 1
+└─ mch_92cd093dba037bb4e231  ended  4
+@6086 3
+mch_7c49074ba27986be3bea  running  
+├─ mch_382b6de3a9c43a39afd1  running  3
+└─ mch_92cd093dba037bb4e231  ended  4
+@6190 1
+mch_7c49074ba27986be3bea  running  

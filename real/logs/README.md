@@ -1,6 +1,8 @@
 # What the proof said
 
-All of these are of one run, [52379100381](https://github.com/Matthias1590/virtax-limited-keys/actions/runs/52379100381), of commit 47c25657, on 28 December 2026 on GitHub's `ubuntu-26.04` runners. Each file is what one job said, without the setting up. `two` was tried on five hosts, of which one was of the kind that can run it.
+`forks`, `many`, `three`, `demo` and `keys` are of one run, [52389240558](https://github.com/Matthias1590/virtax-limited-keys/actions/runs/52389240558), of commit a0150c4a, on 28 December 2026 on GitHub's `ubuntu-26.04` runners. `two` is of run @TWO@, with the same programs. Each file is what one job said, without the setting up.
+
+`two` runs only on some of GitHub's hosts, so it is tried on five at a time. In run 52389240558 it stopped at its end: the copy that had moved was told to go on, did what it should and ended before that call was answered, and the script took this for an error.
 
 Other runs that day, of earlier commits. What differs between them is the proof and the demos, not `mforkd` or virtax:
 
