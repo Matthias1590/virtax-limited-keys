@@ -23,6 +23,9 @@ use virtax_fork::{MFORKD, Error, Fork, exit as end_copy, fork, fork_within, kill
 
 type Tried = Result<(), Box<dyn std::error::Error>>;
 
+/// How long mforkd waits for the rest of a question, less a little.
+const MFORKD_WAITS: Duration = Duration::from_millis(4500);
+
 macro_rules! ensure {
     ($held:expr, $($why:tt)+) => {
         if !$held {
@@ -73,8 +76,9 @@ fn copies_go_on(copies: usize, round: usize) -> Tried {
 /// A connection to the outside is the original's alone: in a copy whoever
 /// reads from it is told at once that it is over, and can connect again. What
 /// the owner of the machine wants made anew in each copy is, before the call
-/// returns, and no two have the same random numbers.
-fn a_copy_is_put_right(copies: usize) -> Tried {
+/// returns, and no two have the same random numbers. False is that the host
+/// was so slow that mforkd had given up the half question by itself.
+fn a_copy_is_put_right(copies: usize) -> Result<bool, Box<dyn std::error::Error>> {
     for (when, does) in [
         ("before.d", "echo before >/renewed"),
         ("original.d", "echo original >>/renewed"),
@@ -92,6 +96,7 @@ fn a_copy_is_put_right(copies: usize) -> Tried {
 
     // mforkd is outside too. Half a question, so that it waits for the rest.
     let mut line = TcpStream::connect(MFORKD)?;
+    let opened = Instant::now();
     line.write_all(b"GET /me HTTP/1.1\r\nhost: mforkd\r\n")?;
     let mut read = line.try_clone()?;
     read.set_read_timeout(Some(Duration::from_secs(20)))?;
@@ -114,6 +119,15 @@ fn a_copy_is_put_right(copies: usize) -> Tried {
         }
         Fork::Original(made) => made.into_iter().flatten().collect::<Vec<_>>(),
     };
+    let open_for = opened.elapsed();
+    if open_for >= MFORKD_WAITS {
+        for machine in &made {
+            kill(machine)?;
+        }
+        std::fs::remove_dir_all(HOOKS)?;
+        println!("the fork took {} ms, longer than mforkd waits for a question", open_for.as_millis());
+        return Ok(false);
+    }
     line.write_all(b"connection: close\r\n\r\n")?;
     let answer = reader.join().map_err(|_| "the reader")??;
     ensure!(answer.starts_with("HTTP/1.1 200"), "the original's line: {answer:?}");
@@ -139,7 +153,7 @@ fn a_copy_is_put_right(copies: usize) -> Tried {
     println!(
         "ok: the original's connection goes on, each of {copies} copies is told within {slowest} ms that it has none and connects again, and each has random numbers of its own"
     );
-    Ok(())
+    Ok(true)
 }
 
 /// All the copies a key lets in, and no more, are there: so nothing of what
@@ -295,7 +309,14 @@ fn tried(most: usize, rounds: usize) -> Tried {
     for round in 1..=rounds {
         copies_go_on(most - 1, round)?;
     }
-    a_copy_is_put_right(most - 1)?;
+    // The other end of the connection it looks at is mforkd.
+    if !std::env::args().any(|word| word == "killed") {
+        let mut tries = 1;
+        while !a_copy_is_put_right(most - 1)? {
+            tries += 1;
+            ensure!(tries <= 5, "each of 5 tries was too slow to see it");
+        }
+    }
     if std::env::args().any(|word| word == "dies") {
         mforkd_dies(most - 1)?;
     }

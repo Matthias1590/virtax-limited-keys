@@ -36,7 +36,7 @@ killed=0 machines=0
 while [ $killed -lt "$KILLS" ]; do
     away
     template docker.io/library/busybox:1.37 128M "$programs/fork-try" "$programs/mfork"
-    begin "exec /bin/fork-try $most ${KILLED_ROUNDS:-20}"
+    begin "exec /bin/fork-try $most ${KILLED_ROUNDS:-20} killed"
     machines=$((machines + 1))
     until said | grep -q 'fork-try: '; do
         [ $killed -lt "$KILLS" ] || break

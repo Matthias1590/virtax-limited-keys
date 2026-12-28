@@ -123,6 +123,8 @@ jobs:
       - if: always()
         run: |
           sudo cat /var/lib/virtax/services/host/mforkd/log
+          # A vmm that ended as asked takes its log with it: these ended otherwise, or run still.
+          sudo sh -c 'for log in /run/virtax/vmm/*.log; do echo "== $log"; tail -n 6 "$log"; done' | cut -c 1-600 | tail -400
           sudo journalctl -u 'virtax-worker*' -u virtax-control -o short-precise --no-pager | cut -c 1-400 | tail -8000
 
   # Two workers, each in a virtual machine: a machine in one of them is three levels deep, which takes minutes to boot on
