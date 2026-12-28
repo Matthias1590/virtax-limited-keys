@@ -191,8 +191,20 @@ impl Family {
         .await
     }
 
+    async fn stopped(&self, machine: &str) -> Result<(), Status> {
+        let stop = machine::StopRequest {
+            machine: machine.to_owned(),
+            force: Some(true),
+            grace: None,
+        };
+        self.0.machine.clone().stop(stop).await.map(|_| ())
+    }
+
     async fn machine_gone(&self, machine: &Placed) -> Result<(), Status> {
         gone(&machine.id, || async {
+            // Not while it is being captured, or before it ran: so again,
+            // until it is stopped. One that is over cannot be, and is removed.
+            let _ = self.stopped(&machine.id).await;
             let remove = machine::RemoveRequest {
                 machine: machine.id.clone(),
             };
@@ -503,16 +515,8 @@ impl Family {
         let family = family(&all, &copy.id);
         let mut stops = JoinSet::new();
         for machine in family.iter().filter(|machine| !over(machine)) {
-            let (mut machines, stop) = (
-                self.0.machine.clone(),
-                machine::StopRequest {
-                    machine: machine.id.clone(),
-                    force: Some(true),
-                    grace: None,
-                },
-            );
-            // One that ended of itself meanwhile is removed all the same.
-            stops.spawn(async move { _ = machines.stop(stop).await });
+            let (family, machine) = (self.clone(), machine.id.clone());
+            stops.spawn(async move { _ = family.stopped(&machine).await });
         }
         while stops.join_next().await.is_some() {}
         // The nearest last: should this be cut short, the rest is still found
