@@ -72,6 +72,12 @@ fn refusal(status: &Status) -> Said {
     (code, status.message().to_owned())
 }
 
+/// Whether `machine` ran and is over; one just made is stopped too, until it
+/// first runs.
+fn over(machine: &Placed) -> bool {
+    machine.phase() == model::Phase::Stopped && machine.wanted() == model::Phase::Stopped
+}
+
 fn label<'a>(machine: &'a Placed, name: &str) -> Option<&'a str> {
     machine.labels.get(name).map(String::as_str)
 }
@@ -536,8 +542,9 @@ impl Forkd {
                 .unwrap_or((StatusCode::NOT_FOUND, String::from("no such call"))),
             (&Method::GET, "/wait") => match self.copy_of(&caller, &given("machine")).await {
                 Err(status) => refusal(&status),
-                Ok(copy) => match (&copy.ended, copy.phase()) {
-                    (Some(ended), model::Phase::Stopped) => {
+                Ok(copy) if !over(&copy) => (StatusCode::ACCEPTED, String::new()),
+                Ok(copy) => match &copy.ended {
+                    Some(ended) => {
                         let how = match ended {
                             placed::Ended::Code(code) => code.to_string(),
                             placed::Ended::Signal(signal) => signal.clone(),
@@ -545,8 +552,7 @@ impl Forkd {
                         let said = label(&copy, SAID).unwrap_or_default();
                         (StatusCode::OK, format!("{how}\n{said}"))
                     }
-                    (None, model::Phase::Stopped) => (StatusCode::OK, String::from("stopped")),
-                    _ => (StatusCode::ACCEPTED, String::new()),
+                    None => (StatusCode::OK, String::from("stopped")),
                 },
             },
             (&Method::POST, "/reap") => {
@@ -556,7 +562,7 @@ impl Forkd {
                         Err(status) if status.code() == Code::NotFound => return Ok(()),
                         Err(status) => return Err(status),
                     };
-                    if copy.phase() != model::Phase::Stopped {
+                    if !over(&copy) {
                         return Err(Status::failed_precondition("it still runs"));
                     }
                     let api = self.as_if(&caller.id)?;

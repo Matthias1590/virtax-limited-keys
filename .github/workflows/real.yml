@@ -113,6 +113,6 @@ jobs:
         run: |
           . ~/virtax-real/env
           export VIRTAX_API VIRTAX_API_KEY
-          RESTART="sudo systemctl restart virtax-control" ours/limited-key-proof 10
+          RESTART="sudo systemctl reset-failed virtax-control; sudo systemctl restart virtax-control" ours/limited-key-proof 10
       - if: always()
         run: sudo journalctl -u 'virtax-*' --no-pager | tail -150
