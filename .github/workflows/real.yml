@@ -101,12 +101,5 @@ jobs:
           RESTART="sudo systemctl reset-failed virtax-control; sudo systemctl restart virtax-control" ours/limited-key-proof 10
       - if: always()
         run: |
-          sudo journalctl -u 'virtax-*' -o short-precise --no-pager > journal
-          sudo cp /var/lib/virtax/services/host/forkd/log forkd.log && sudo chmod a+r forkd.log
-      - if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: logs
-          path: |
-            journal
-            forkd.log
+          sudo cat /var/lib/virtax/services/host/forkd/log
+          sudo journalctl -u 'virtax-worker*' -u virtax-control -o short-precise --no-pager | cut -c 1-400 | tail -8000

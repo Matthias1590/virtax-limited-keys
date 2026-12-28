@@ -185,11 +185,8 @@ pub fn wait(machine: &str) -> Result<Exit, Error> {
                     code: code.parse().ok(),
                     said: (!said.is_empty()).then(|| said.to_owned()),
                 };
-                // A copy of this machine made meanwhile may have done it.
-                return match kill(machine) {
-                    Ok(()) | Err(Error::Refused(_)) => Ok(exit),
-                    Err(error) => Err(error),
-                };
+                kill(machine)?;
+                return Ok(exit);
             }
             (202, _) => std::thread::sleep(AGAIN * 5),
             other => return refused(other),
@@ -198,10 +195,12 @@ pub fn wait(machine: &str) -> Result<Exit, Error> {
 }
 
 /// Ends the copy `machine` and every machine made from it, and removes them.
+/// One that is gone already is no error: it may be this call that did it, to
+/// a forkd that was started again before it could say so.
 pub fn kill(machine: &str) -> Result<(), Error> {
     loop {
         match insist("POST", &format!("/kill?machine={machine}"), "")? {
-            (200, _) => return Ok(()),
+            (200 | 404, _) => return Ok(()),
             (202, _) => std::thread::sleep(AGAIN),
             other => return refused(other),
         }
