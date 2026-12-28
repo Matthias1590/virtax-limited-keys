@@ -27,4 +27,6 @@ sleep 2
 kill $top
 said
 echo "$(grep -o 'mch_[0-9a-f]*' tree | sort -u | wc -l) machines in all, at most $(awk '/^@/ && $2 > m { m = $2 } END { print m }' tree) at once, $((SECONDS - started)) s"
+echo "-- the tree"
+cat tree
 away
