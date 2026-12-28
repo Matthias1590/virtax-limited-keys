@@ -1,0 +1,20 @@
+[Unit]
+Description=Virtax ingress node
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Ended by the kernel only when nothing else is left: a machine's vmm goes first (the worker sets it so).
+OOMScoreAdjust=-900
+Type=simple
+Environment=VIRTAX_LOG=info
+EnvironmentFile=-/etc/virtax/ingress.env
+StateDirectory=virtax/ingress
+ExecStart=/usr/local/bin/virtax-ingress --config /etc/virtax/ingress.toml $VIRTAX_INGRESS_ARGS
+Restart=on-failure
+RestartSec=2s
+LimitNOFILE=1048576
+LimitMEMLOCK=infinity
+
+[Install]
+WantedBy=multi-user.target

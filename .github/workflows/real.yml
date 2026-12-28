@@ -1,0 +1,27 @@
+# Runs on GitHub's own machines, which have KVM. Started by hand or by a push to a "run/**" branch.
+name: real
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["run/**"]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  probe:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: What this machine is
+        run: |
+          uname -r; nproc; free -g | head -2; df -h / /mnt 2>/dev/null
+          ls -l /dev/kvm; id
+          grep -m1 'model name' /proc/cpuinfo
+          grep -c -E 'vmx|svm' /proc/cpuinfo || true
+          ldd --version | head -1
