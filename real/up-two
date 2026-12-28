@@ -162,7 +162,8 @@ sudo systemctl stop virtax-control
 for program in "$ours"/virtax-*; do
     sudo install -m 755 "$program" "/usr/local/bin/${program##*/}"
     for at in "${workers[@]}"; do
-        ssh "ubuntu@$at" "sudo install -m 755 /dev/stdin /usr/local/bin/${program##*/}" <"$program"
+        ssh "ubuntu@$at" "sudo sh -c 'cat >/usr/local/bin/new && chmod 755 /usr/local/bin/new &&
+            mv /usr/local/bin/new /usr/local/bin/${program##*/}'" <"$program"
     done
 done
 [ ! -e "$ours/vx" ] || install -m 755 "$ours/vx" bin/vx

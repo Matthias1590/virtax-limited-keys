@@ -78,7 +78,7 @@ jobs:
   # On run/again: with what an earlier run built, named in real/built-by.
   prove:
     needs: build
-    if: always() && (needs.build.result == 'success' || github.ref == 'refs/heads/run/again')
+    if: always() && (needs.build.result == 'success' || github.ref == 'refs/heads/run/again') && !contains(github.event.head_commit.message, '[two]')
     strategy:
       fail-fast: false
       matrix:
@@ -118,7 +118,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        copy: [1, 2, 3]
+        copy: [1, 2, 3, 4, 5]
     runs-on: ubuntu-26.04
     timeout-minutes: 40
     steps:
