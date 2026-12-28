@@ -47,6 +47,7 @@ fi
 shift
 best='' least=$had nth=0
 for copy in "$@"; do
+    [ "$copy" = - ] && { echo "  a limit left no room to $(name $nth)"; nth=$((nth + 1)); continue; }
     set -- $(mfork wait "$copy")
     echo "  $copy tried to $(name $nth): $2 KiB, the orders are $3"
     if [ "$3" = intact ] && [ "$2" -lt "$least" ]; then best=$nth least=$2; fi

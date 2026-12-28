@@ -18,7 +18,7 @@ use virtax_cluster_proto::{ApiKey, Placed};
 use virtax_control_api::{access, disk, machine, point};
 use virtax_machine::proto as model;
 
-/// Whose copy a machine is, or what was made for one: the machine's id.
+/// Whose copy a machine is: the machine's id.
 pub const OF: &str = "fork.of";
 /// The call of that machine that made it.
 pub const CALL: &str = "fork.call";
@@ -28,11 +28,18 @@ pub const NTH: &str = "fork.nth";
 pub const KEY: &str = "fork.key";
 /// What it left for the machine it is a copy of.
 pub const SAID: &str = "fork.said";
+/// On a point: the machine it was captured from for copies of it. No machine
+/// has it, so no point captured by others takes it over.
+const POINT: &str = "fork.point";
+/// On a disk made for a copy, or for a point copies are made from: its own
+/// id. What is copied or captured takes the labels of what it was made from
+/// unless given others, so a disk with the id of another is somebody's own.
+const DISK: &str = "fork.disk";
 const BOOT: &str = "boot";
 
 const LET_GO: Duration = Duration::from_secs(30);
-const STARTED: Duration = Duration::from_secs(60);
 const LOOKS: Duration = Duration::from_millis(20);
+const LOOKS_LATER: Duration = Duration::from_millis(500);
 
 /// Asked for in one call: how many copies, and the most machines each may
 /// come to with its own copies, itself among them; as many as the machine's
@@ -138,6 +145,21 @@ async fn gone<F: Future<Output = Result<(), Status>>>(
     }
 }
 
+/// Whether what was asked may have been done all the same.
+fn in_doubt(status: &Status) -> bool {
+    !matches!(
+        status.code(),
+        Code::NotFound
+            | Code::PermissionDenied
+            | Code::FailedPrecondition
+            | Code::ResourceExhausted
+            | Code::InvalidArgument
+    )
+}
+
+/// The copies of one call: which of them it is, and its id.
+pub type Copies = BTreeMap<usize, String>;
+
 /// The API, asked in the name of one machine: with its key, or as it.
 #[derive(Clone)]
 pub struct Family(pub Services);
@@ -200,7 +222,32 @@ impl Family {
         self.0.machine.clone().stop(stop).await.map(|_| ())
     }
 
-    async fn machine_gone(&self, machine: &Placed) -> Result<(), Status> {
+    /// The disks forkd made.
+    async fn ours(&self) -> Result<HashMap<String, bool>, Status> {
+        let list = disk::ListRequest::default();
+        let all = self.0.disk.clone().list(list).await?.into_inner().disks;
+        Ok(all
+            .into_iter()
+            .filter(|disk| disk.labels.get(DISK) == Some(&disk.id))
+            .map(|disk| (disk.id, disk.frozen))
+            .collect())
+    }
+
+    async fn is_ours(&self, disk: &str) -> Result<(), Status> {
+        let update = disk::UpdateRequest {
+            disk: disk.to_owned(),
+            described: described(labelled([(DISK, disk)])),
+        };
+        self.0.disk.clone().update(update).await.map(|_| ())
+    }
+
+    /// Removes `machine` and those of its disks that are among `ours`: one
+    /// that somebody plugged into it is theirs.
+    async fn machine_gone(
+        &self,
+        machine: &Placed,
+        ours: &HashMap<String, bool>,
+    ) -> Result<(), Status> {
         gone(&machine.id, || async {
             // Not while it is being captured, or before it ran: so again,
             // until it is stopped. One that is over cannot be, and is removed.
@@ -211,22 +258,17 @@ impl Family {
             self.0.machine.clone().remove(remove).await.map(|_| ())
         })
         .await?;
-        for disk in disks(machine) {
+        for disk in disks(machine).filter(|disk| ours.contains_key(disk)) {
             self.disk_gone(&disk).await?;
         }
         Ok(())
     }
 
-    /// Removes the point `point`, which copies of `of` were made from, and
-    /// its disks.
-    async fn point_gone(&self, of: &str, point: &model::Point) -> Result<(), Status> {
+    /// Removes the point `point`, which copies were made from, and its disks.
+    async fn point_gone(&self, point: &model::Point) -> Result<(), Status> {
         for disk in &point.disks {
             // Once its point is gone this says what the disk was for.
-            let update = disk::UpdateRequest {
-                disk: disk.disk.clone(),
-                described: described(labelled([(OF, of)])),
-            };
-            let _ = self.0.disk.clone().update(update).await;
+            let _ = self.is_ours(&disk.disk).await;
         }
         gone(&point.id, || async {
             let remove = point::RemoveRequest {
@@ -241,11 +283,11 @@ impl Family {
         Ok(())
     }
 
-    /// Captures `of`, for its call `call`.
-    async fn captured(&self, of: &Placed, call: &str) -> Result<model::Point, Status> {
+    /// Captures `of` for copies of it.
+    async fn captured(&self, of: &Placed) -> Result<model::Point, Status> {
         let capture = machine::CaptureRequest {
             machine: of.id.clone(),
-            described: described(labelled([(OF, &of.id), (CALL, call)])),
+            described: described(labelled([(POINT, &of.id)])),
         };
         let point = self.0.machine.clone().capture(capture).await?.into_inner();
         let ready = point::ReadyRequest {
@@ -254,7 +296,7 @@ impl Family {
         match self.0.point.clone().ready(ready).await {
             Ok(ready) => Ok(ready.into_inner()),
             Err(status) => {
-                self.point_gone(&of.id, &point).await?;
+                self.point_gone(&point).await?;
                 Err(status)
             }
         }
@@ -288,8 +330,23 @@ impl Family {
         Ok((made.key.unwrap_or_default().id, Self(self.0.with(proof))))
     }
 
+    /// A copy of `disk`, ready to be written to; it is among `made` as soon as
+    /// it is there.
+    async fn disk_copied(&self, disk: &str, made: &mut Vec<String>) -> Result<String, Status> {
+        let copy = disk::CopyRequest {
+            disk: disk.to_owned(),
+            described: described(HashMap::new()),
+        };
+        let id = self.0.disk.clone().copy(copy).await?.into_inner().id;
+        made.push(id.clone());
+        self.is_ours(&id).await?;
+        let ready = disk::ReadyRequest { disk: id.clone() };
+        self.0.disk.clone().ready(ready).await?;
+        Ok(id)
+    }
+
     /// One copy of `of` from `point`, made with the key `key` that this asks
-    /// with, on disks of its own.
+    /// with, on disks of its own, which are among `made` as they are made.
     async fn started(
         &self,
         key: &str,
@@ -297,17 +354,12 @@ impl Family {
         call: &str,
         nth: usize,
         point: &model::Point,
+        made: &mut Vec<String>,
     ) -> Result<String, Status> {
         let mut devices = nets(of);
         let mut boot = String::new();
         for from in &point.disks {
-            let copy = disk::CopyRequest {
-                disk: from.disk.clone(),
-                described: described(labelled([(OF, &of.id)])),
-            };
-            let disk = self.0.disk.clone().copy(copy).await?.into_inner().id;
-            let ready = disk::ReadyRequest { disk: disk.clone() };
-            self.0.disk.clone().ready(ready).await?;
+            let disk = self.disk_copied(&from.disk, made).await?;
             if from.name == BOOT {
                 boot = disk;
             } else {
@@ -340,39 +392,78 @@ impl Family {
         Ok(self.0.machine.clone().create(create).await?.into_inner().id)
     }
 
+    /// The copy `nth` of `of` from `point`, made with a key of its own under
+    /// `own`. When it can't be made, nothing of it is left.
+    async fn copy(
+        &self,
+        own: &ApiKey,
+        of: &Placed,
+        call: &str,
+        nth: usize,
+        point: &model::Point,
+        each: Option<u32>,
+    ) -> Result<String, Status> {
+        let (key, copy) = self.key_under(own, &of.id, &point.id, each).await?;
+        let mut disks = Vec::new();
+        let status = match copy.started(&key, of, call, nth, point, &mut disks).await {
+            Ok(machine) => return Ok(machine),
+            Err(status) => status,
+        };
+        if in_doubt(&status)
+            && let Ok(mut made) = self.made(&of.id, call).await
+            && let Some(machine) = made.remove(&nth)
+        {
+            return Ok(machine);
+        }
+        // It is there now, or never will be.
+        self.revoked(&key).await?;
+        if in_doubt(&status)
+            && let Some(machine) = self.made(&of.id, call).await?.remove(&nth)
+        {
+            let ours = self.ours().await?;
+            self.machine_gone(&self.machine(&machine).await?, &ours).await?;
+        }
+        for disk in disks {
+            self.disk_gone(&disk).await?;
+        }
+        Err(status)
+    }
+
     /// Waits until the copy `machine` first ran, or never will.
     async fn begun(&self, machine: &str) {
-        let began = Instant::now();
-        while began.elapsed() < STARTED {
+        let mut looks = LOOKS;
+        loop {
             match self.machine(machine).await {
                 Ok(found) if over(&found) || found.phase() != model::Phase::Stopped => return,
-                Err(status) if status.code() == Code::NotFound => return,
-                _ => tokio::time::sleep(LOOKS).await,
+                Err(status) if !in_doubt(&status) => return,
+                _ => tokio::time::sleep(looks).await,
             }
+            looks = (looks * 5 / 4).min(LOOKS_LATER);
         }
     }
 
-    /// The copies `call` of `of` made, in order.
-    pub async fn made(&self, of: &str, call: &str) -> Result<Vec<String>, Status> {
+    /// The copies `call` of `of` made.
+    pub async fn made(&self, of: &str, call: &str) -> Result<Copies, Status> {
         let found = self.machines(labelled([(OF, of), (CALL, call)])).await?;
-        let made: BTreeMap<usize, String> = found
+        Ok(found
             .into_iter()
             .filter_map(|machine| Some((label(&machine, NTH)?.parse().ok()?, machine.id)))
-            .collect();
-        Ok(made.into_values().collect())
+            .collect())
     }
 
     /// Copies `of`: captures it once, and starts each copy from that. As many
-    /// as its key lets in; an error when that is none.
+    /// as its key lets in; an error when that is none. What the copies were
+    /// made from is put away once they run; `left` is told when it can't be.
     pub async fn fork(
         &self,
         of: &Placed,
         call: &str,
         wanted: Wanted,
-    ) -> Result<Vec<String>, Status> {
+        left: impl FnOnce() + Send + 'static,
+    ) -> Result<Copies, Status> {
         let began = Instant::now();
         let own = self.key().await?;
-        let point = self.captured(of, call).await?;
+        let point = self.captured(of).await?;
         let taken = began.elapsed();
         let mut each = JoinSet::new();
         for nth in 0..wanted.copies {
@@ -384,19 +475,11 @@ impl Family {
                 point.clone(),
             );
             each.spawn(async move {
-                let (key, copy) = family
-                    .key_under(&own, &of.id, &point.id, wanted.each)
-                    .await?;
-                match copy.started(&key, &of, &call, nth, &point).await {
-                    Ok(machine) => Ok((nth, machine)),
-                    Err(status) => {
-                        family.revoked(&key).await?;
-                        Err(status)
-                    }
-                }
+                let copy = family.copy(&own, &of, &call, nth, &point, wanted.each);
+                copy.await.map(|machine| (nth, machine))
             });
         }
-        let mut made = BTreeMap::new();
+        let mut made = Copies::new();
         let mut why = None;
         while let Some(copy) = each.join_next().await {
             match copy {
@@ -416,42 +499,21 @@ impl Family {
                 .map(|why| format!("; {}", why.message()))
                 .unwrap_or_default()
         );
-        let made: Vec<String> = made.into_values().collect();
         // Once they run the copies have what the point held, and nobody else
         // was told of it.
-        let (family, of, copies, short) =
-            (self.clone(), of.id.clone(), made.clone(), why.is_some());
+        let (family, copies) = (self.clone(), made.clone());
         tokio::spawn(async move {
-            for copy in &copies {
+            for copy in copies.values() {
                 family.begun(copy).await;
             }
-            let _ = family.point_gone(&of, &point).await;
-            if short {
-                let _ = family.strays_gone(&HashSet::from([of])).await;
+            if family.point_gone(&point).await.is_err() {
+                left();
             }
         });
         match (made.is_empty(), why) {
             (true, Some(why)) => Err(why),
             _ => Ok(made),
         }
-    }
-
-    /// Removes what was made for copies of the machines `of` and is no
-    /// machine's: what a fork that was cut short left.
-    async fn strays_gone(&self, of: &HashSet<String>) -> Result<(), Status> {
-        let theirs = |labels: &HashMap<String, String>| {
-            labels.get(OF).filter(|id| of.contains(*id)).cloned()
-        };
-        let machines = self.machines(HashMap::new()).await?;
-        let used: HashSet<String> = machines.iter().flat_map(disks).collect();
-        let list = disk::ListRequest::default();
-        let all = self.0.disk.clone().list(list).await?.into_inner().disks;
-        for disk in all {
-            if !disk.frozen && theirs(&disk.labels).is_some() && !used.contains(&disk.id) {
-                self.disk_gone(&disk.id).await?;
-            }
-        }
-        Ok(())
     }
 
     /// Puts away what a forkd that ended in the middle of a fork of `of` left
@@ -461,15 +523,11 @@ impl Family {
         for copy in &copies {
             self.begun(&copy.id).await;
         }
-        let one = labelled([(OF, of)]);
-        let matching = || {
-            Some(model::Matching {
-                labels: one.clone(),
-                ..Default::default()
-            })
-        };
         let list = access::ListKeysRequest {
-            matching: matching(),
+            matching: Some(model::Matching {
+                labels: labelled([(OF, of)]),
+                ..Default::default()
+            }),
         };
         let keys = self.0.access.clone().list_keys(list).await?.into_inner();
         for key in keys.keys {
@@ -478,34 +536,63 @@ impl Family {
             }
         }
         self.points_gone(&HashSet::from([of.to_owned()])).await?;
-        self.strays_gone(&HashSet::from([of.to_owned()])).await?;
-        // The disks of a point that was removed before them.
-        let list = disk::ListRequest {
-            matching: matching(),
-            ..Default::default()
-        };
-        for disk in self.0.disk.clone().list(list).await?.into_inner().disks {
-            if disk.frozen {
-                self.disk_gone(&disk.id).await?;
+        self.strays_gone().await
+    }
+
+    /// Removes the points made for copies of the machines `of`.
+    async fn points_gone(&self, of: &HashSet<String>) -> Result<(), Status> {
+        for point in self.points().await? {
+            if point.labels.get(POINT).is_some_and(|id| of.contains(id)) {
+                self.point_gone(&point).await?;
             }
         }
         Ok(())
     }
 
-    async fn points_gone(&self, of: &HashSet<String>) -> Result<(), Status> {
+    async fn points(&self) -> Result<Vec<model::Point>, Status> {
         let list = point::ListRequest::default();
-        let points = self.0.point.clone().list(list).await?.into_inner().points;
-        for point in points {
-            if let Some(of) = point.labels.get(OF).filter(|id| of.contains(*id)).cloned() {
-                self.point_gone(&of, &point).await?;
+        Ok(self.0.point.clone().list(list).await?.into_inner().points)
+    }
+
+    /// Removes the disks forkd made that no key of a copy, no machine and no
+    /// point has any more: what a fork that was cut short left.
+    async fn strays_gone(&self) -> Result<(), Status> {
+        let ours = self.ours().await?;
+        let making = self.making().await?;
+        let machines = self.machines(HashMap::new()).await?;
+        let points = self.points().await?;
+        let used: HashSet<String> = machines
+            .iter()
+            .flat_map(disks)
+            .chain(points.iter().flat_map(|point| {
+                point.disks.iter().map(|disk| disk.disk.clone())
+            }))
+            .collect();
+        for (disk, frozen) in ours {
+            // A copy being made elsewhere in the family has disks before it
+            // has a machine; there is a key without a machine then.
+            if !used.contains(&disk) && (frozen || !making) {
+                self.disk_gone(&disk).await?;
             }
         }
         Ok(())
+    }
+
+    /// Whether a copy is being made anywhere under this key: it has its key
+    /// already and is no machine yet.
+    async fn making(&self) -> Result<bool, Status> {
+        let list = access::ListKeysRequest::default();
+        let keys = self.0.access.clone().list_keys(list).await?.into_inner();
+        let machines = self.machines(HashMap::new()).await?;
+        Ok(keys.keys.iter().any(|key| {
+            key.labels.contains_key(OF)
+                && !machines.iter().any(|copy| label(copy, KEY) == Some(&key.id))
+        }))
     }
 
     /// Ends `copy` and every machine made from it, and removes them and all
-    /// they had.
-    pub async fn ended(&self, copy: &Placed) -> Result<(), Status> {
+    /// they had; tells which they were.
+    pub async fn ended(&self, copy: &Placed) -> Result<HashSet<String>, Status> {
         let began = Instant::now();
         // From here on none of them makes another, whoever asks and whatever
         // was asked already: what there is now is all there will be.
@@ -521,19 +608,20 @@ impl Family {
         }
         while stops.join_next().await.is_some() {}
         let stopped = began.elapsed();
+        let ours = self.ours().await?;
         // The nearest last: should this be cut short, the rest is still found
         // from it.
         for machine in &family {
             if machine.id != copy.id {
-                self.machine_gone(machine).await?;
+                self.machine_gone(machine, &ours).await?;
             }
         }
         let removed = began.elapsed();
         let ids: HashSet<String> = family.iter().map(|machine| machine.id.clone()).collect();
         self.points_gone(&ids).await?;
-        self.strays_gone(&ids).await?;
+        self.strays_gone().await?;
         let strays = began.elapsed();
-        self.machine_gone(copy).await?;
+        self.machine_gone(copy, &ours).await?;
         println!(
             "{}: ended with {} made from it; stopped after {} ms, those removed after {}, what they left after {}, all after {}",
             copy.id,
@@ -543,7 +631,7 @@ impl Family {
             strays.as_millis(),
             began.elapsed().as_millis()
         );
-        Ok(())
+        Ok(ids)
     }
 
     /// `caller` leaves `word` for the machine it is a copy of.

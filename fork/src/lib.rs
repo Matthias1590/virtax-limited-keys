@@ -23,14 +23,16 @@ pub const FORKD: &str = "10.64.0.10:80";
 /// A machine held still for a copy, or started as one, has its connections
 /// cut without being told: nothing here waits longer than this for an answer.
 const SILENT: Duration = Duration::from_millis(300);
+/// The same for what the cluster has to agree on first.
+const AGREED: Duration = Duration::from_secs(3);
 const AGAIN: Duration = Duration::from_millis(10);
 const PATIENCE: Duration = Duration::from_secs(60);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Fork {
-    /// This is the machine that asked: the ids of its copies, in order. They
-    /// are fewer than were asked for when a limit let no more in.
-    Original(Vec<String>),
+    /// This is the machine that asked: the ids of its copies, in order. There
+    /// is none for a copy that a limit did not let in.
+    Original(Vec<Option<String>>),
     /// This is a copy, and which: from 0.
     Copy(usize),
 }
@@ -78,7 +80,10 @@ fn ask(method: &str, what: &str, body: &str) -> io::Result<(u16, String)> {
         .parse()
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "FORKD is no address"))?;
     let mut stream = TcpStream::connect_timeout(&at, SILENT)?;
-    stream.set_read_timeout(Some(SILENT))?;
+    stream.set_read_timeout(Some(match what.starts_with("/fork") {
+        true => SILENT,
+        false => AGREED,
+    }))?;
     stream.set_write_timeout(Some(SILENT))?;
     write!(
         stream,
@@ -100,7 +105,7 @@ fn insist(method: &str, what: &str, body: &str) -> io::Result<(u16, String)> {
     loop {
         match ask(method, what, body) {
             // 503: forkd is there and the cluster does not answer it yet.
-            Ok((code, _)) if code == 503 && silent.elapsed() < PATIENCE => {}
+            Ok((429 | 503, _)) if silent.elapsed() < PATIENCE => {}
             Ok(answer) => return Ok(answer),
             Err(error) if error.kind() == io::ErrorKind::InvalidInput => return Err(error),
             Err(error) if silent.elapsed() > PATIENCE => return Err(error),
@@ -108,7 +113,7 @@ fn insist(method: &str, what: &str, body: &str) -> io::Result<(u16, String)> {
         }
         // The clock of a copy goes on from where the original's was; one
         // that hibernated for a day has not waited a day for an answer.
-        if last.elapsed() > SILENT * 10 {
+        if last.elapsed() > AGREED * 2 {
             silent = Instant::now();
         }
         last = Instant::now();
@@ -145,10 +150,11 @@ fn forked(wanted: &str) -> Result<Fork, Error> {
     // Names this call, in this machine and in its copies.
     let call = u64::from_ne_bytes(random);
     let original = me()?;
+    let asking = format!("/fork?call={call:x}&of={original}&{wanted}");
     // From before the first word of it reaches forkd until the answer is
     // read, this may be the original or a copy, so every step is one that
     // both may take.
-    let mut asked = insist("POST", &format!("/fork?call={call:x}&{wanted}"), "")?;
+    let mut asked = insist("POST", &asking, "")?;
     loop {
         match asked {
             (200, said) => {
@@ -157,7 +163,11 @@ fn forked(wanted: &str) -> Result<Fork, Error> {
                     Some("copy") => Ok(Fork::Copy(
                         words.next().and_then(|nth| nth.parse().ok()).unwrap_or(0),
                     )),
-                    _ => Ok(Fork::Original(words.map(str::to_owned).collect())),
+                    _ => Ok(Fork::Original(
+                        words
+                            .map(|id| (id != "-").then(|| id.to_owned()))
+                            .collect(),
+                    )),
                 };
             }
             (202, _) => {
@@ -166,7 +176,7 @@ fn forked(wanted: &str) -> Result<Fork, Error> {
             }
             // forkd was started again, and no copy had been made.
             (404, _) if me()? == original => {
-                asked = insist("POST", &format!("/fork?call={call:x}&{wanted}"), "")?;
+                asked = insist("POST", &asking, "")?;
             }
             (404, _) => return Err(Error::Interrupted),
             other => return refused(other),

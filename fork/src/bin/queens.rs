@@ -34,10 +34,9 @@ fn main() -> Result<(), Error> {
                 say(&queens.join(" "))?;
             }
             Fork::Original(copies) => {
-                assert_eq!(copies.len(), places.len(), "the key's limits are too low");
                 let mut found = 0;
                 for copy in copies {
-                    found += wait(&copy)?.code.unwrap_or(0);
+                    found += wait(&copy.expect("the key's limits are too low"))?.code.unwrap_or(0);
                 }
                 if board.is_empty() {
                     println!("{n} queens: {found} ways");

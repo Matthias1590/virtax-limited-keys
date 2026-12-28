@@ -17,7 +17,7 @@
 
 mod family;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::convert::Infallible;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -28,38 +28,52 @@ use bytes::Bytes;
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::body::Incoming;
 use hyper::{Method, Request, Response, StatusCode};
-use hyper_util::rt::TokioIo;
+use hyper_util::rt::{TokioIo, TokioTimer};
 use tonic::{Code, Status};
 use virtax_client::{Api, Proof, Services};
 use virtax_cluster_proto::hosted_client::HostedClient;
 use virtax_cluster_proto::{Placed, WhoIsRequest, placed};
 
-use family::{CALL, Family, NTH, OF, SAID, Wanted, label, over};
+use family::{CALL, Copies, Family, NTH, OF, SAID, Wanted, label, over};
 
 const PORT: u16 = 80;
 const MOST_COPIES: usize = 64;
 /// 255 characters of at most 4 bytes: the longest value a label may have.
 const MOST_SAID: usize = 4 * 255;
-/// How long what came of a call is told to who asks again.
+/// The longest a call's name or a machine's id may be.
+const LONGEST_NAME: usize = 64;
+/// forkd serves machines of many owners: this is how much of it one has.
+const MOST_AT_ONCE: usize = 32;
+const MOST_CONNECTIONS: usize = 128;
+const MOST_SAID_AT_ONCE: usize = 16 * 1024;
+const HEAD_WITHIN: Duration = Duration::from_secs(5);
+/// How long what came of a thing is kept for a machine that doesn't ask.
 const REMEMBERED: Duration = Duration::from_secs(600);
 
 type Said = (StatusCode, String);
 
-/// A thing begun for a machine, by the name the machine gave it.
-type Asked = (String, String);
-
 enum Came {
     Doing,
-    Told(Instant, Said),
+    /// Told once and forgotten: who did not hear it asks again, and it is
+    /// looked up, or done, again.
+    Done(Instant, Said),
+}
+
+/// What forkd knows of one machine that asked it for something.
+#[derive(Default)]
+struct Asking {
+    /// By the name the machine gave each.
+    begun: HashMap<String, Came>,
+    /// Set once there is nothing left over from a forkd before this one.
+    put_away: Arc<tokio::sync::OnceCell<()>>,
 }
 
 struct Forkd {
     services: Services,
     proof: Proof,
     worker: HostedClient<tonic::transport::Channel>,
-    begun: Mutex<HashMap<Asked, Came>>,
-    /// The machines that have nothing left over from a forkd before this one.
-    put_away: tokio::sync::Mutex<HashSet<String>>,
+    asking: Mutex<HashMap<String, Asking>>,
+    connected: Mutex<HashMap<IpAddr, usize>>,
 }
 
 fn refusal(status: &Status) -> Said {
@@ -75,6 +89,40 @@ fn done(done: Result<(), Status>) -> Said {
     match done {
         Ok(()) => (StatusCode::OK, String::new()),
         Err(status) => refusal(&status),
+    }
+}
+
+/// Whether `name` can be a call's name or a machine's id.
+fn is_name(name: &str) -> bool {
+    (1..=LONGEST_NAME).contains(&name.len())
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+}
+
+/// Counts one connection of an address for as long as it lasts.
+struct Connected(Arc<Forkd>, IpAddr);
+
+impl Connected {
+    fn new(forkd: &Arc<Forkd>, from: IpAddr) -> Option<Self> {
+        let mut connected = forkd.connected.lock().unwrap_or_else(PoisonError::into_inner);
+        let count = connected.entry(from).or_default();
+        (*count < MOST_CONNECTIONS).then(|| {
+            *count += 1;
+            Self(Arc::clone(forkd), from)
+        })
+    }
+}
+
+impl Drop for Connected {
+    fn drop(&mut self) {
+        let mut connected = self.0.connected.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(count) = connected.get_mut(&self.1) {
+            *count -= 1;
+            if *count == 0 {
+                connected.remove(&self.1);
+            }
+        }
     }
 }
 
@@ -100,62 +148,99 @@ impl Forkd {
         }
     }
 
-    fn begun(&self) -> std::sync::MutexGuard<'_, HashMap<Asked, Came>> {
-        self.begun.lock().unwrap_or_else(PoisonError::into_inner)
+    fn asking(&self) -> std::sync::MutexGuard<'_, HashMap<String, Asking>> {
+        self.asking.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// What there is to say of `asked`, if it was begun.
-    fn told(&self, asked: &Asked) -> Option<Said> {
-        match self.begun().get(asked)? {
+    /// What there is to say of what `machine` named `name`, if it was begun.
+    fn told(&self, machine: &str, name: &str) -> Option<Said> {
+        let mut asking = self.asking();
+        let begun = &mut asking.get_mut(machine)?.begun;
+        match begun.get(name)? {
             Came::Doing => Some((StatusCode::ACCEPTED, String::new())),
-            Came::Told(_, said) => Some(said.clone()),
+            Came::Done(..) => match begun.remove(name) {
+                Some(Came::Done(_, said)) => Some(said),
+                _ => None,
+            },
         }
     }
 
-    /// Begins `doing`, unless what is named so was begun before: no caller is
-    /// kept waiting on a connection that its being copied would cut.
-    fn begin<F>(self: &Arc<Self>, asked: Asked, doing: impl FnOnce(Arc<Self>) -> F) -> Said
+    /// Begins `doing`, unless what `machine` named so was begun before: no
+    /// caller is kept waiting on a connection that its being copied would cut.
+    fn begin<F>(
+        self: &Arc<Self>,
+        machine: &str,
+        name: String,
+        doing: impl FnOnce(Arc<Self>) -> F,
+    ) -> Said
     where
         F: Future<Output = Said> + Send + 'static,
     {
+        if let Some(said) = self.told(machine, &name) {
+            return said;
+        }
         {
-            let mut begun = self.begun();
+            let mut asking = self.asking();
+            let begun = &mut asking.entry(machine.to_owned()).or_default().begun;
             begun.retain(|_, came| match came {
                 Came::Doing => true,
-                Came::Told(at, _) => at.elapsed() < REMEMBERED,
+                Came::Done(at, _) => at.elapsed() < REMEMBERED,
             });
-            match begun.get(&asked) {
-                Some(Came::Told(_, said)) => return said.clone(),
-                Some(Came::Doing) => return (StatusCode::ACCEPTED, String::new()),
-                None => _ = begun.insert(asked.clone(), Came::Doing),
+            if begun.len() >= MOST_AT_ONCE {
+                let why = format!("a machine asks for {MOST_AT_ONCE} things at once at most");
+                return (StatusCode::TOO_MANY_REQUESTS, why);
             }
+            begun.insert(name.clone(), Came::Doing);
         }
         let doing = tokio::spawn(doing(Arc::clone(self)));
-        let forkd = Arc::clone(self);
+        let (forkd, machine) = (Arc::clone(self), machine.to_owned());
         tokio::spawn(async move {
             let said = doing
                 .await
                 .unwrap_or_else(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()));
-            forkd.begun().insert(asked, Came::Told(Instant::now(), said));
+            // None when the machine was removed meanwhile.
+            if let Some(asking) = forkd.asking().get_mut(&machine) {
+                asking.begun.insert(name, Came::Done(Instant::now(), said));
+            }
         });
         (StatusCode::ACCEPTED, String::new())
     }
 
-    async fn fork(&self, of: &Placed, call: &str, wanted: Wanted) -> Result<Vec<String>, Status> {
+    fn put_away(&self, machine: &str) -> Arc<tokio::sync::OnceCell<()>> {
+        let mut asking = self.asking();
+        Arc::clone(&asking.entry(machine.to_owned()).or_default().put_away)
+    }
+
+    async fn fork(
+        self: &Arc<Self>,
+        of: &Placed,
+        call: &str,
+        wanted: Wanted,
+    ) -> Result<Copies, Status> {
         let api = self.as_if(of)?;
-        {
-            let mut put_away = self.put_away.lock().await;
-            if !put_away.contains(&of.id) {
-                api.put_away(&of.id).await?;
-                put_away.insert(of.id.clone());
-                // Made by a forkd that ended before it could tell of them.
-                let made = api.made(&of.id, call).await?;
-                if !made.is_empty() {
-                    return Ok(made);
-                }
-            }
+        self.put_away(&of.id)
+            .get_or_try_init(|| api.put_away(&of.id))
+            .await?;
+        // Made already, and the machine didn't hear of it.
+        let made = api.made(&of.id, call).await?;
+        if !made.is_empty() {
+            return Ok(made);
         }
-        api.fork(of, call, wanted).await
+        let (forkd, id) = (Arc::clone(self), of.id.clone());
+        let left = move || {
+            // The next fork puts it away.
+            if let Some(asking) = forkd.asking().get_mut(&id) {
+                asking.put_away = Arc::default();
+            }
+        };
+        api.fork(of, call, wanted, left).await
+    }
+
+    async fn kill(&self, caller: &Placed, copy: &str) -> Result<(), Status> {
+        let copy = self.copy_of(caller, copy).await?;
+        let ended = self.as_if(caller)?.ended(&copy).await?;
+        self.asking().retain(|machine, _| !ended.contains(machine));
+        Ok(())
     }
 
     /// The machine `id`, if it is a copy of `caller`.
@@ -200,7 +285,10 @@ impl Forkd {
         };
         let call = given("call").unwrap_or_default();
         let machine = given("machine").unwrap_or_default();
-        let forking = (caller.id.clone(), format!("fork {call}"));
+        // From a copy made while its program first asked: that is for the
+        // machine it was then.
+        let of = given("of").is_none_or(|of| of == caller.id);
+        let forking = format!("fork {call}");
         match (request.method(), request.uri().path()) {
             (&Method::GET, "/me") => (StatusCode::OK, caller.id),
             // It is what the call it asks about has made: a copy.
@@ -209,39 +297,40 @@ impl Forkd {
                 (StatusCode::OK, format!("copy {nth}"))
             }
             (&Method::GET, "/fork") => self
-                .told(&forking)
+                .told(&caller.id, &forking)
                 .unwrap_or((StatusCode::NOT_FOUND, String::from("no such call"))),
+            (&Method::POST, "/fork") if !of => {
+                (StatusCode::NOT_FOUND, String::from("no such call"))
+            }
             (&Method::POST, "/fork") => {
                 let copies = given("copies").and_then(|copies| copies.parse().ok());
                 let each = given("each").map(|each| each.parse::<u32>());
                 let (Some(copies), Ok(each), false) = (
                     copies.filter(|copies| (1..=MOST_COPIES).contains(copies)),
                     each.transpose(),
-                    call.is_empty(),
+                    !is_name(&call),
                 ) else {
                     let why = format!("a call has a name, and makes 1 to {MOST_COPIES} copies");
                     return (StatusCode::BAD_REQUEST, why);
                 };
                 let wanted = Wanted { copies, each };
-                self.begin(forking, |forkd| async move {
+                self.begin(&caller.id.clone(), forking, |forkd| async move {
                     match forkd.fork(&caller, &call, wanted).await {
-                        Ok(made) => (StatusCode::OK, format!("original {}", made.join(" "))),
+                        Ok(mut made) => {
+                            let each: Vec<String> = (0..copies)
+                                .map(|nth| made.remove(&nth).unwrap_or_else(|| "-".to_owned()))
+                                .collect();
+                            (StatusCode::OK, format!("original {}", each.join(" ")))
+                        }
                         Err(status) => refusal(&status),
                     }
                 })
             }
-            (&Method::GET, "/wait") => self.how(&caller, &machine).await,
-            (&Method::POST, "/kill") => {
-                let asked = (caller.id.clone(), format!("kill {machine}"));
-                self.begin(asked, |forkd| async move {
-                    let copy = match forkd.copy_of(&caller, &machine).await {
-                        Ok(copy) => copy,
-                        Err(status) => return refusal(&status),
-                    };
-                    match forkd.as_if(&caller) {
-                        Ok(api) => done(api.ended(&copy).await),
-                        Err(status) => refusal(&status),
-                    }
+            (&Method::GET, "/wait") if is_name(&machine) => self.how(&caller, &machine).await,
+            (&Method::POST, "/kill") if is_name(&machine) => {
+                let name = format!("kill {machine}");
+                self.begin(&caller.id.clone(), name, |forkd| async move {
+                    done(forkd.kill(&caller, &machine).await)
                 })
             }
             (&Method::POST, "/say") => {
@@ -276,8 +365,8 @@ async fn main() -> anyhow::Result<()> {
         services: api.reach(Some(proof.clone())).await?,
         proof,
         worker: HostedClient::new(virtax_program::unix_channel(worker)),
-        begun: Mutex::default(),
-        put_away: tokio::sync::Mutex::default(),
+        asking: Mutex::default(),
+        connected: Mutex::default(),
     });
     let listener = tokio::net::TcpListener::bind(SocketAddr::new(listen, PORT)).await?;
     println!("forkd listens on {listen}:{PORT}");
@@ -290,8 +379,12 @@ async fn main() -> anyhow::Result<()> {
                 continue;
             }
         };
+        let Some(connected) = Connected::new(&forkd, from.ip()) else {
+            continue;
+        };
         let forkd = Arc::clone(&forkd);
         tokio::spawn(async move {
+            let _connected = connected;
             let service = hyper::service::service_fn(move |request| {
                 let forkd = Arc::clone(&forkd);
                 async move {
@@ -303,8 +396,77 @@ async fn main() -> anyhow::Result<()> {
             });
             // A caller that is copied while it asks never reads the answer.
             let _ = hyper::server::conn::http1::Builder::new()
+                .timer(TokioTimer::new())
+                .header_read_timeout(HEAD_WITHIN)
+                .max_buf_size(MOST_SAID_AT_ONCE)
                 .serve_connection(TokioIo::new(stream), service)
                 .await;
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_is_short_and_plain() {
+        assert!(is_name("mch_00c01a770ffab0fa44ef"));
+        assert!(!is_name(""));
+        assert!(!is_name("../a"));
+        assert!(!is_name(&"a".repeat(LONGEST_NAME + 1)));
+    }
+
+    fn forkd() -> Arc<Forkd> {
+        Arc::new(Forkd {
+            services: virtax_client::reach_addresses(Vec::new(), None),
+            proof: "none".parse().expect("a proof"),
+            worker: HostedClient::new(virtax_program::unix_channel(String::from("/none"))),
+            asking: Mutex::default(),
+            connected: Mutex::default(),
+        })
+    }
+
+    #[tokio::test]
+    async fn what_came_of_a_thing_is_told_once_and_a_failure_can_be_tried_again() {
+        let forkd = forkd();
+        let begin = |code| {
+            forkd.begin("m", String::from("kill c"), move |_| async move {
+                (code, String::new())
+            })
+        };
+        for code in [StatusCode::CONFLICT, StatusCode::OK] {
+            assert_eq!(begin(code).0, StatusCode::ACCEPTED);
+            let told = loop {
+                tokio::task::yield_now().await;
+                match forkd.told("m", "kill c") {
+                    Some((StatusCode::ACCEPTED, _)) => {}
+                    told => break told,
+                }
+            };
+            assert_eq!(told, Some((code, String::new())));
+            assert_eq!(forkd.told("m", "kill c"), None);
+        }
+    }
+
+    #[tokio::test]
+    async fn one_machine_has_so_many_things_under_way_and_no_more() {
+        let forkd = forkd();
+        let begin = |machine: &str, name: usize| {
+            forkd.begin(machine, name.to_string(), |_| std::future::pending()).0
+        };
+        for name in 0..MOST_AT_ONCE {
+            assert_eq!(begin("m", name), StatusCode::ACCEPTED);
+        }
+        assert_eq!(begin("m", MOST_AT_ONCE), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(begin("other", 0), StatusCode::ACCEPTED);
+        let from = IpAddr::from([10, 64, 0, 2]);
+        let all: Vec<_> = (0..MOST_CONNECTIONS)
+            .filter_map(|_| Connected::new(&forkd, from))
+            .collect();
+        assert_eq!(all.len(), MOST_CONNECTIONS);
+        assert!(Connected::new(&forkd, from).is_none());
+        drop(all);
+        assert!(forkd.connected.lock().expect("not poisoned").is_empty());
     }
 }

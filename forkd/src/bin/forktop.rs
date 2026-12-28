@@ -24,6 +24,13 @@ fn label<'a>(machine: &'a Placed, name: &str) -> &'a str {
     machine.labels.get(name).map_or("", String::as_str)
 }
 
+/// `text`, which a program in a machine chose, as it may be shown.
+fn plain(text: &str) -> String {
+    text.chars()
+        .map(|one| if one.is_control() { ' ' } else { one })
+        .collect()
+}
+
 fn how(machine: &Placed) -> String {
     match (&machine.ended, machine.phase(), machine.wanted()) {
         (Some(placed::Ended::Code(code)), Phase::Stopped, _) => format!("ended with {code}"),
@@ -43,7 +50,7 @@ fn drawn(copies: &Copies, machine: &Placed, before: &str, last: Option<bool>, li
         "{before}{own}{}  {}  {}",
         machine.id,
         how(machine),
-        label(machine, "fork.said")
+        plain(label(machine, "fork.said"))
     ));
     let before = format!("{before}{under}");
     let of = copies.get(machine.id.as_str()).map_or(&[][..], Vec::as_slice);

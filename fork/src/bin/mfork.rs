@@ -5,6 +5,8 @@
 //!     $ mfork 3
 //!     original mch_1 mch_2 mch_3      in the machine that asked
 //!     copy 0                          in the first copy, and so on
+//!
+//! A copy that a limit did not let in is a `-` in its place.
 
 use std::process::ExitCode;
 
@@ -18,7 +20,13 @@ mfork me               this machine's id";
 
 fn run(words: &[&str]) -> Result<String, Error> {
     let told = |fork| match fork {
-        Fork::Original(copies) => format!("original {}", copies.join(" ")),
+        Fork::Original(copies) => {
+            let ids: Vec<String> = copies
+                .into_iter()
+                .map(|id| id.unwrap_or_else(|| "-".to_owned()))
+                .collect();
+            format!("original {}", ids.join(" "))
+        }
         Fork::Copy(nth) => format!("copy {nth}"),
     };
     Ok(match words {

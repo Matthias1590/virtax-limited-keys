@@ -35,7 +35,7 @@ fn copies_go_on(copies: usize, round: usize) -> Tried {
             say(&format!("{same} {other} {original}"))?;
             exit(10 + i32::try_from(nth)?);
         }
-        Fork::Original(made) => made,
+        Fork::Original(made) => made.into_iter().flatten().collect::<Vec<_>>(),
     };
     let took = began.elapsed();
     std::fs::write("/kept", "changed since")?;
@@ -63,6 +63,7 @@ fn all_there_may_be(most: usize, after: &str) -> Tried {
             std::thread::park();
         },
         Fork::Original(made) => {
+            let made: Vec<String> = made.into_iter().flatten().collect();
             ensure!(
                 made.len() == most - 1,
                 "{after}, {} copies of {} fit",
@@ -94,12 +95,13 @@ fn a_bomb_is_ended(most: usize) -> Tried {
             // Each that comes back, original or copy, goes on.
             let _ = fork(2);
         },
-        Fork::Original(made) => made.into_iter().next().ok_or("no copy")?,
+        Fork::Original(made) => made.into_iter().flatten().next().ok_or("no copy")?,
     };
     std::thread::sleep(Duration::from_secs(4));
     match fork(2)? {
         Fork::Copy(_) => exit(0),
         Fork::Original(made) => {
+            let made: Vec<String> = made.into_iter().flatten().collect();
             ensure!(
                 made.len() == 1,
                 "{} machines fit beside a bomb of {each}",

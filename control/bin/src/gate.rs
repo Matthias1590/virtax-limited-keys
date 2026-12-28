@@ -81,7 +81,8 @@ pub fn caller(state: &State, proof: Option<&str>) -> Option<Caller> {
 /// `caller` as one that calls for `machine`: with the limited key that
 /// machine was made with, so that whoever acts for many machines can do for
 /// each what that machine's key may and nothing else. A limited key acts so
-/// for the machines it reaches alone.
+/// for the machines it reaches alone, and only the operator for those of
+/// other people.
 fn for_machine(state: &State, caller: &Caller, machine: &str) -> Option<Caller> {
     use virtax_cluster::apply::limited;
     let own = match self::limited(caller) {
@@ -89,6 +90,7 @@ fn for_machine(state: &State, caller: &Caller, machine: &str) -> Option<Caller> 
         Some(key) => limited::reach(state, &key).is_some_and(|reach| reach.owns(machine)),
     };
     let key = limited::owner(state, machine)
+        .filter(|key| key.of == caller.person || caller.person == OPERATOR)
         .filter(|key| own && later(key.expires.as_ref(), SystemTime::now()))?;
     Some(Caller {
         person: key.of.clone(),
@@ -475,6 +477,17 @@ mod tests {
         assert_eq!(with("all", "machine-b"), None, "made with one that expired");
         assert_eq!(with("all", "nothing"), None);
         assert_eq!(with("all", "left-to-a"), None, "its own key was revoked");
+        let bob = Caller {
+            person: String::from("bob"),
+            with: With::Session(Vec::new()),
+            limited: false,
+        };
+        assert_eq!(for_machine(&state, &bob, "machine-a"), None, "ann's");
+        let operator = Caller {
+            person: String::from(OPERATOR),
+            ..bob
+        };
+        assert!(for_machine(&state, &operator, "machine-a").is_some());
         assert_eq!(with("a", "machine-a"), key("a"));
         assert_eq!(with("a", "machine-under"), key("under"));
         assert_eq!(with("under", "machine-a"), None, "its parent's machine");
