@@ -67,11 +67,19 @@ name = "worker-0"
 [worker.storage.pools.local]
 file = "/var/lib/virtax/pool.img"
 size = "${POOL:-12GiB}"
+TOML
+# Newer rules are agreed on once every node has said it applies them, and then
+# after an hour. Ours are; an ingress node, which we don't build, never would.
+if [ -n "$ours" ]; then
+    sed -i '/^\[cluster\]$/a raise_after = 1' cluster.toml
+else
+    cat >>cluster.toml <<TOML
 
 [[ingress]]
 name = "ingress-0"
 addresses = ["$at"]
 TOML
+fi
 time bin/virtax-install up cluster.toml
 
 if [ -n "$ours" ]; then

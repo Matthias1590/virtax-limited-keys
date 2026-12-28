@@ -238,7 +238,12 @@ async fn a_revoked_key_makes_nothing_more_while_leaders_come_and_go() {
         let first = leader(&apis, operator, None).await;
         let started = Instant::now();
         let mut most = 0;
-        while started.elapsed() < Duration::from_millis(1500) {
+        // Until keys have been made, refused for their number, and made again
+        // in the place of others for a while, however busy this machine is.
+        while started.elapsed() < Duration::from_millis(1500)
+            || (seen.made.load(Ordering::SeqCst) <= MOST_KEYS_UNDER
+                && started.elapsed() < PATIENCE)
+        {
             let all = keys(&apis, operator).await;
             let under = all.iter().filter(|one| one.parent.as_ref() == Some(&key));
             most = most.max(under.count());
