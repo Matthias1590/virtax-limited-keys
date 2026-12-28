@@ -190,7 +190,7 @@ const OPEN: [&str; 6] = [
 
 /// The methods a limited key may call, written out again on purpose: letting
 /// one in takes a change here too.
-const FOR_LIMITED: [&str; 45] = [
+const FOR_LIMITED: [&str; 46] = [
     "access.Access/CreateKey",
     "access.Access/GetKey",
     "access.Access/ListKeys",
@@ -236,6 +236,7 @@ const FOR_LIMITED: [&str; 45] = [
     "point.Point/List",
     "point.Point/Ready",
     "point.Point/Remove",
+    "point.Point/Update",
 ];
 
 #[tokio::test]
@@ -265,8 +266,6 @@ async fn a_limited_key_calls_only_the_methods_let_in_by_name() {
     }
     let expected: Vec<String> = FOR_LIMITED
         .iter()
-        .copied()
-        .chain(["point.Point/Update"])
         .map(|name| format!("/virtax.control.{name}"))
         .collect();
     let_in.sort();
@@ -279,9 +278,14 @@ async fn a_limited_key_calls_only_the_methods_let_in_by_name() {
 /// The same words, code and detail, but for the id asked for.
 fn told(status: &Status, id: &str) -> (Code, String, Vec<u8>) {
     let details = String::from_utf8_lossy(status.details()).replace(id, "");
+    // A request of another form is not read at all, wherever it goes wrong.
+    let message = match status.message().split_once("failed to decode") {
+        Some(_) => String::from("not read"),
+        None => status.message().replace(id, ""),
+    };
     (
         status.code(),
-        status.message().replace(id, ""),
+        message,
         details.into_bytes(),
     )
 }

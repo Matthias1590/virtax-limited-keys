@@ -270,6 +270,7 @@ fn start() -> Vec<u8> {
                     ..Default::default()
                 }),
                 hash: vec![1],
+                owns: Vec::new(),
             },
             proto::KeptKey {
                 key: Some(proto::ApiKey {
@@ -278,6 +279,7 @@ fn start() -> Vec<u8> {
                     ..Default::default()
                 }),
                 hash: vec![2],
+                owns: Vec::new(),
             },
         ],
     );

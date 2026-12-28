@@ -289,6 +289,7 @@ mod tests {
                     ..Default::default()
                 }),
                 hash: hash("shared"),
+                owns: Vec::new(),
             });
         }
         state
