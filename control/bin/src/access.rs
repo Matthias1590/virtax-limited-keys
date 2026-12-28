@@ -644,6 +644,7 @@ impl Service for Api {
         let secret = secret("vxk")?;
         let key: ApiKey = self
             .propose(Change::CreateKey(CreateKey {
+                limits: request.limits,
                 id: new_id(Kind::Key)?,
                 of: person,
                 made: Some(now()),

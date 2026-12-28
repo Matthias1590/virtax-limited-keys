@@ -284,6 +284,7 @@ pub async fn key(config: &Path, name: Option<String>) -> anyhow::Result<()> {
     let outcome = propose(
         config,
         change::Change::CreateKey(CreateKey {
+            limits: None,
             id: new_id(Kind::Key).map_err(|status| anyhow::anyhow!("{}", status.message()))?,
             of: OPERATOR.to_owned(),
             made: Some(now()),

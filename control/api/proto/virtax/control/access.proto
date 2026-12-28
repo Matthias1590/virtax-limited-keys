@@ -97,6 +97,9 @@ message SignOutAnswer {
 message CreateKeyRequest {
   google.protobuf.Timestamp expires = 1;
   virtax.machine.Described described = 2;
+  // What the key is held to; a key without them may do all its person may. A
+  // caller with a limited key makes only keys held to as much or more.
+  optional virtax.cluster.KeyLimits limits = 3;
 }
 
 message CreateKeyAnswer {

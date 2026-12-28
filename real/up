@@ -9,6 +9,12 @@ from=https://storage.googleapis.com/virtax-releases
 here=${REAL_DIR:-$HOME/virtax-real}
 
 [ -e /dev/kvm ] || { echo "real/up: no /dev/kvm here" >&2; exit 1; }
+# A worker keeps 20 GiB of the host's disk free, and a runner of a private repository has 13: what no step here uses goes.
+if [ -n "${GITHUB_ACTIONS:-}" ]; then
+    sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache /opt/ghc /usr/local/.ghcup /opt/az /opt/microsoft /opt/google /usr/local/julia* /usr/lib/jvm
+    df -h /
+fi
+
 mkdir -p "$here/bin" && cd "$here"
 for file in virtax-install-linux-x86_64 vx-linux-x86_64.tar.gz SHA256SUMS; do
     curl -fsSL --retry 3 -o "$file" "$from/releases/$version/$file"
@@ -60,7 +66,7 @@ name = "worker-0"
 
 [worker.storage.pools.local]
 file = "/var/lib/virtax/pool.img"
-size = "${POOL:-32GiB}"
+size = "${POOL:-12GiB}"
 
 [[ingress]]
 name = "ingress-0"

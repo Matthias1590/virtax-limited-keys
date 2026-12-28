@@ -399,6 +399,8 @@ message CreateKey {
   google.protobuf.Timestamp expires = 4;
   virtax.machine.Described described = 5;
   bytes hash = 6;
+  // From rules 14.
+  optional KeyLimits limits = 7;
 }
 
 message UpdateKey {

@@ -153,7 +153,7 @@ pub use hosts_secrets_regions::{
     CertificateByAlone, CertificateBySecret, CertificateByState, CertificateIndexes,
     CertificateIssuedByExpiry, Certificates, CredentialBySecret, CredentialIndexes, Credentials,
     HostByCertificate, HostByHostname, HostByMachine, HostByZone, HostIndexes, Hosts, KeyByHash,
-    KeyByOf, KeyIndexes, Keys, Region, Regions, Stores, ZoneByDomain, ZoneIndexes, Zones,
+    KeyByOf, KeyByParent, KeyIndexes, Keys, Region, Regions, Stores, ZoneByDomain, ZoneIndexes, Zones,
 };
 pub use images::{
     ImageByLayer, ImageIndexes, Images, MakingByDigest, MakingIndexes, Makings, ReportedUpTo,

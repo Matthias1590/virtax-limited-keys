@@ -14,7 +14,7 @@ use crate::proto::host_certificate::Choice;
 use crate::state::table::{Has, Index};
 use crate::state::{
     CertificateByAlone, Certificates, Credentials, Held, HostByHostname, HostByMachine, Hosts,
-    KeyByHash, KeyByOf, Keys, Kind, Region, Regions, Rows, State, Stores, Table, Touched,
+    KeyByHash, KeyByOf, KeyByParent, Keys, Kind, Region, Regions, Rows, State, Stores, Table, Touched,
     Unreadable, Untaken, Zones,
 };
 use virtax_machine::proto as model;
@@ -134,6 +134,7 @@ fn hold(before: &State, after: &State, touched: &Touched, what: &str) {
     agrees::<Certificates, CertificateByAlone>(after.table::<Certificates>(), what);
     agrees::<Keys, KeyByHash>(after.table::<Keys>(), what);
     agrees::<Keys, KeyByOf>(after.table::<Keys>(), what);
+    agrees::<Keys, KeyByParent>(after.table::<Keys>(), what);
     follows::<Hosts>(before, after, touched, what);
     follows::<Zones>(before, after, touched, what);
     follows::<Certificates>(before, after, touched, what);

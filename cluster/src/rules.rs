@@ -200,6 +200,22 @@ pub fn doubt_held_number(rules: u32) -> bool {
     rules >= DOUBT_HELD
 }
 
+/// The number of the fourteenth rules: an API key may have limits
+/// (`apply::limited`). A change asked for with one is wrapped in the key it
+/// was asked with, and every node judges it by the key's limits as it applies
+/// it. The raise to them changes nothing there is: no key had limits before.
+pub const FOURTEENTH: u32 = 14;
+
+/// Whether `state` applies changes by the fourteenth rules or newer.
+pub fn fourteenth(state: &crate::state::State) -> bool {
+    fourteenth_number(crate::rules_of(state))
+}
+
+/// [`fourteenth`] for a number of rules that no state holds yet.
+pub fn fourteenth_number(rules: u32) -> bool {
+    rules >= FOURTEENTH
+}
+
 /// Whether a node whose build said `applies` can apply `rules`: one that
 /// said nothing cannot.
 pub fn can(applies: Option<Applies>, rules: u32) -> bool {

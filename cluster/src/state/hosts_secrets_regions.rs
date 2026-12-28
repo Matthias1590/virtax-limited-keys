@@ -246,7 +246,15 @@ crate::index!(
         .as_ref()
         .map(|key| key.of.clone())
 );
-crate::indexes!(pub KeyIndexes for Keys { KeyByHash, KeyByOf });
+crate::index!(
+    /// A key by the limited key it was made with: revoked with it, and
+    /// counted against its limits.
+    pub KeyByParent on Keys: String = |kept: &proto::KeptKey| kept
+        .key
+        .as_ref()
+        .and_then(|key| key.parent.clone())
+);
+crate::indexes!(pub KeyIndexes for Keys { KeyByHash, KeyByOf, KeyByParent });
 
 impl Field for Keys {
     const FIELD: &'static str = "keys";

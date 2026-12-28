@@ -220,7 +220,19 @@ message Change {
     HasSaid has_said = 121;
     Pin pin = 122;
     PinnedSaid pinned_said = 123;
+    ByKey by_key = 125;
   }
+}
+
+// From rules 14: a change asked for with a limited key. Every node judges it
+// by the key's limits as it applies it, so that no two changes agreed at once
+// pass a limit together, and none passes after the key is revoked.
+message ByKey {
+  string key = 1;
+  // When it was asked, by the control node's clock: a key past its end by
+  // then changes nothing.
+  google.protobuf.Timestamp at = 2;
+  Change change = 3;
 }
 
 message TraceContext {
@@ -453,6 +465,9 @@ message KeptStore {
 message KeptKey {
   ApiKey key = 1;
   bytes hash = 2;
+  // From rules 14, for a key with limits: the ids of the machines, disks and
+  // points made with it that are still there, in order.
+  repeated string owns = 3;
 }
 
 message KeptSession {

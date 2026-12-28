@@ -26,6 +26,54 @@ message ApiKey {
   string name = 6;
   map<string, string> labels = 7;
   repeated string tags = 8;
+  // From rules 14: what the key is held to; absent for a key that may do all
+  // its person may.
+  optional KeyLimits limits = 9;
+  // From rules 14: the limited key this one was made with. It is revoked with
+  // that key, and what it makes counts against that key's limits too.
+  optional string parent = 10;
+}
+
+// From rules 14: a key with limits sees and changes only what was made with
+// it, or with a key made with it, and makes machines only from points.
+message KeyLimits {
+  // The points it may start machines from, beside those it captured.
+  repeated string points = 1;
+  // The networks its machines may have nets on.
+  repeated string networks = 2;
+  // The most machines it may have at once, in any phase.
+  uint32 machines = 3;
+  // The most processors its machines may have together, each counted at the
+  // most it may be grown to.
+  uint32 cpus = 4;
+  // The most memory in bytes, counted the same way.
+  uint64 memory = 5;
+  // The most bytes its disks and the memory its points hold may come to.
+  uint64 storage = 6;
+}
+
+// A limited key asked for something no limited key may do, or that its own
+// limits do not name.
+message NotForThisKey {
+  string key = 1;
+  // What it may not do.
+  string what = 2;
+}
+
+// What a limited key asked for would take it, or a key it was made with,
+// past a limit.
+message OverKeyLimit {
+  enum What {
+    WHAT_MACHINES = 0;
+    WHAT_CPUS = 1;
+    WHAT_MEMORY = 2;
+    WHAT_STORAGE = 3;
+  }
+  // The key whose limit it is.
+  string key = 1;
+  What what = 2;
+  uint64 most = 3;
+  uint64 asked = 4;
 }
 
 message SignInAttempt {

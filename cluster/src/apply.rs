@@ -221,6 +221,8 @@ failures! {
     proto::CannotFollow => "virtax.cluster.CannotFollow", Conflict, "the node's build cannot apply the rules the cluster has agreed to";
     proto::NodeNameTaken => "virtax.cluster.NodeNameTaken", Conflict, "a control node of the cluster has this name";
     proto::NoSuchKey => "virtax.cluster.NoSuchKey", Missing, "no such API key";
+    proto::NotForThisKey => "virtax.cluster.NotForThisKey", Forbidden, "a key with limits may not do this";
+    proto::OverKeyLimit => "virtax.cluster.OverKeyLimit", Exhausted, "it would take the key, or one it was made with, past its limits";
     proto::Malformed => "virtax.cluster.Malformed", Invalid, "the change does not carry what applying it needs";
     proto::NotWaiting => "virtax.cluster.NotWaiting", Missing, "nothing of that is waiting; it may have taken too long";
     proto::TooManyWaiting => "virtax.control.access.TooManyWaiting", Exhausted, "too many sign-ins or pairings are waiting; ask again later";
@@ -807,6 +809,10 @@ fn applied(state: &mut State, change: Change) -> Applied {
             true => fabric::endpoint_said(state, said),
             false => Err(unknown_below_seventh()),
         },
+        Change::ByKey(by) => match crate::rules::fourteenth(state) {
+            true => limited::by_key(state, *by),
+            false => Err(malformed("the change is empty")),
+        },
         Change::HasSaid(said) => match crate::rules::eighth(state) {
             true => architecture::has_said(state, said),
             false => Err(unknown_below_eighth()),
@@ -1019,10 +1025,7 @@ fn applied(state: &mut State, change: Change) -> Applied {
         }
         Change::RevokeKey(change) => {
             key_at(state, &change.key, &change.of)?;
-            state.delete::<Keys>(&change.key);
-            Ok(Answer::of(&proto::Revoked {
-                revoked: change.key,
-            }))
+            Ok(limited::revoked(state, &change.key))
         }
         Change::StartSession(change) => start_session(state, change),
         Change::SignOut(change) => {
@@ -1131,6 +1134,13 @@ fn disk_at<'a>(state: &'a State, id: &str) -> Result<&'a model::Disk, Refusal> {
 fn no_such_disk(id: &str) -> Refusal {
     model::NoSuchDisk {
         disk: String::from(id),
+    }
+    .into()
+}
+
+fn no_such_point(id: &str) -> Refusal {
+    model::NoSuchPoint {
+        point: String::from(id),
     }
     .into()
 }
@@ -5071,6 +5081,18 @@ fn remove_store(state: &mut State, change: proto::RemoveStore) -> Applied {
 }
 
 fn create_key(state: &mut State, change: proto::CreateKey) -> Applied {
+    create_key_under(state, change, None)
+}
+
+/// Makes a key with the limited key `parent`, or by a person.
+fn create_key_under(
+    state: &mut State,
+    change: proto::CreateKey,
+    parent: Option<String>,
+) -> Applied {
+    if change.limits.is_some() && !crate::rules::fourteenth(state) {
+        return Err(malformed("a key without limits below rules 14"));
+    }
     let by = change.described.unwrap_or_default();
     within_limits(&by)?;
     fresh_id(state, &change.id)?;
@@ -5083,6 +5105,8 @@ fn create_key(state: &mut State, change: proto::CreateKey) -> Applied {
         of: change.of,
         made: change.made,
         expires: change.expires,
+        limits: change.limits,
+        parent,
         ..Default::default()
     };
     described(&mut key, by);
@@ -5090,6 +5114,7 @@ fn create_key(state: &mut State, change: proto::CreateKey) -> Applied {
     let Ok(_) = state.put::<Keys>(proto::KeptKey {
         key: Some(key),
         hash: change.hash,
+        ..Default::default()
     });
     Ok(answer)
 }
@@ -6347,6 +6372,7 @@ mod collect_tests;
 pub(crate) mod eleventh;
 #[cfg(test)]
 mod granted_set_tests;
+pub mod limited;
 pub mod lost;
 
 mod holds_nothing;
