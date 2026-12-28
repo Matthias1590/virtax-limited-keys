@@ -78,12 +78,12 @@ jobs:
   # On run/again: with what an earlier run built, named in real/built-by.
   prove:
     needs: build
-    if: always() && (needs.build.result == 'success' || github.ref == 'refs/heads/run/again') && !contains(github.event.head_commit.message, '[two]')
+    if: always() && (needs.build.result == 'success' || github.ref == 'refs/heads/run/again')
     strategy:
       fail-fast: false
       matrix:
         # Only that one again when the commit says so.
-        what: ${{ fromJSON(contains(github.event.head_commit.message, '[many]') && '["many"]' || contains(github.event.head_commit.message, '[forks]') && '["forks"]' || '["forks", "demo", "many", "keys"]') }}
+        what: ${{ fromJSON(contains(github.event.head_commit.message, '[many]') && '["many"]' || contains(github.event.head_commit.message, '[two]') && '["forks"]' || '["forks", "demo", "many", "keys"]') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:

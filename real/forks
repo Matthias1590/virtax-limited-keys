@@ -62,3 +62,25 @@ sleep 5
 [ "$before" = "$(vx machine list --json | ids mch)" ] && echo "ok: none was made after that"
 
 away
+
+echo "== mforkd with a key of its own limits, in place of the operator's"
+template docker.io/library/busybox:1.37 128M "$programs/fork-try" "$programs/mfork"
+made=$(vx key create --from-point "$point" --network "$network" --machines 20 --cpus 20 --memory 20G --storage 2000G --json)
+held=$(jq -r .secret <<<"$made")
+sudo grep -rl "VIRTAX_API_KEY.*$operator" /etc/virtax | while read -r file; do sudo sed -i "/VIRTAX_API_KEY/s/$operator/$held/" "$file"; done
+sudo systemctl restart virtax-worker
+sudo pkill -9 -x mforkd || true
+sleep 3
+all=$operator
+operator=$held # begin makes its key with this one
+begin "exec /bin/fork-try $most 3"
+until_said 'fork-try: ' 180
+said
+said | grep -q 'fork-try: held'
+operator=$all
+begin '/bin/mfork 1; echo "it ended with $?"'
+until_said 'it ended with' 90
+said
+said | grep -q 'it ended with 1'
+echo "ok: for a machine that is not under its key it can do nothing"
+away
