@@ -34,7 +34,7 @@ use virtax_client::{Api, Proof, Services};
 use virtax_cluster_proto::hosted_client::HostedClient;
 use virtax_cluster_proto::{Placed, WhoIsRequest, placed};
 
-use family::{CALL, Copies, Family, NTH, OF, SAID, Wanted, label, over};
+use family::{CALL, Copies, EXIT, Family, NTH, OF, SAID, Wanted, label, over};
 
 const PORT: u16 = 80;
 const MOST_COPIES: usize = 64;
@@ -221,24 +221,18 @@ impl Forkd {
         self.put_away(&of.id)
             .get_or_try_init(|| api.put_away(&of.id))
             .await?;
-        // Made already, and the machine didn't hear of it.
+        // Made already, all or some of them, and the machine didn't hear of
+        // it.
         let made = api.made(&of.id, call).await?;
-        if !made.is_empty() {
+        if !made.is_empty() && !api.goes_on(&of.id, call).await? {
             return Ok(made);
         }
-        let (forkd, id) = (Arc::clone(self), of.id.clone());
-        let left = move || {
-            // The next fork puts it away.
-            if let Some(asking) = forkd.asking().get_mut(&id) {
-                asking.put_away = Arc::default();
-            }
-        };
-        api.fork(of, call, wanted, left).await
+        api.fork(of, call, wanted, made).await
     }
 
     async fn kill(&self, caller: &Placed, copy: &str) -> Result<(), Status> {
         let copy = self.copy_of(caller, copy).await?;
-        let ended = self.as_if(caller)?.ended(&copy).await?;
+        let ended = self.as_if(caller)?.ended(&caller.id, &copy).await?;
         self.asking().retain(|machine, _| !ended.contains(machine));
         Ok(())
     }
@@ -262,6 +256,7 @@ impl Forkd {
             return (StatusCode::ACCEPTED, String::new());
         }
         let how = match &copy.ended {
+            _ if let Some(code) = label(&copy, EXIT) => code.to_owned(),
             Some(placed::Ended::Code(code)) => code.to_string(),
             Some(placed::Ended::Signal(signal)) => signal.clone(),
             None => String::from("never ran"),
@@ -340,6 +335,17 @@ impl Forkd {
                     (Ok(Ok(word)), Ok(api)) => done(api.said(&caller, &word).await),
                     (Ok(Ok(_)), Err(status)) => refusal(&status),
                     _ => (StatusCode::BAD_REQUEST, String::from("a word is short text")),
+                }
+            }
+            (&Method::POST, "/exit") => {
+                let code = given("code").and_then(|code| code.parse().ok());
+                match (code, label(&caller, OF), self.as_if(&caller)) {
+                    (Some(code), Some(_), Ok(api)) => done(api.exited(&caller, code).await),
+                    (_, _, Err(status)) => refusal(&status),
+                    _ => {
+                        let why = "a copy ends with a code from 0 to 255; this is none, or no copy";
+                        (StatusCode::BAD_REQUEST, String::from(why))
+                    }
                 }
             }
             _ => (StatusCode::NOT_FOUND, String::from("forkd has no such call")),

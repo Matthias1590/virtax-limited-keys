@@ -688,7 +688,11 @@ impl Service for Api {
         }
         let state = self.state();
         self.key(&caller.person, &id)
-            .map(|key| Response::new(crate::limited::told_key(&state, key)))
+            .map(|key| {
+                let mut key = crate::limited::told_key(&state, key);
+                key.room = virtax_cluster::apply::limited::room(&state, &key.id);
+                Response::new(key)
+            })
     }
 
     async fn list_keys(

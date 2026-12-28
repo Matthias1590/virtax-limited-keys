@@ -8,7 +8,7 @@
 use std::process::exit;
 use std::time::{Duration, Instant};
 
-use virtax_fork::{Error, Fork, fork, fork_within, kill, me, say, wait};
+use virtax_fork::{Error, Fork, exit as end_copy, fork, fork_within, kill, me, say, wait};
 
 type Tried = Result<(), Box<dyn std::error::Error>>;
 
@@ -33,6 +33,10 @@ fn copies_go_on(copies: usize, round: usize) -> Tried {
             let same = std::fs::read_to_string("/kept")? == format!("{secret:?}");
             let other = me()? != original;
             say(&format!("{same} {other} {original}"))?;
+            // One way or the other: this program is the machine's command.
+            if nth == 0 {
+                match end_copy(10)? {}
+            }
             exit(10 + i32::try_from(nth)?);
         }
         Fork::Original(made) => made.into_iter().flatten().collect::<Vec<_>>(),

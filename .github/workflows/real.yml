@@ -63,7 +63,7 @@ jobs:
             find . -path ./target -prune -o -path ./.git -prune -o -type f -print0 | xargs -0 touch -d 2026-01-01
             git diff --name-only -z --diff-filter=d "$built" | xargs -0r touch
           fi
-          time cargo build --release --locked -p virtax-control -p virtax-worker -p virtax-cli -p virtax-real -p virtax-forkd
+          time cargo build --release --locked -p virtax-control -p virtax-worker -p virtax-cli -p virtax-real -p virtax-forkd --features virtax-forkd/dies
           # What runs in a machine finds no libraries there.
           RUSTFLAGS="-C target-feature=+crt-static" cargo build --release --locked --target x86_64-unknown-linux-gnu -p virtax-fork
           git rev-parse HEAD > target/built
@@ -79,6 +79,9 @@ jobs:
   prove:
     needs: build
     if: always() && (needs.build.result == 'success' || github.ref == 'refs/heads/run/again')
+    strategy:
+      fail-fast: false
+      matrix: { what: [forks, demo, many, keys] }
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
@@ -88,16 +91,13 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
       - if: github.ref == 'refs/heads/run/again'
         run: |
-          cargo build --locked -p virtax-real -p virtax-forkd
+          cargo build --locked -p virtax-real -p virtax-forkd --features virtax-forkd/dies
           RUSTFLAGS="-C target-feature=+crt-static" cargo build --locked --target x86_64-unknown-linux-gnu -p virtax-fork
           cp target/debug/{limited-key-proof,forkd,forktop} target/x86_64-unknown-linux-gnu/debug/{fork-try,mfork,queens} ours/
       - run: chmod +x ours/* && FORKD=ours/forkd real/up ours
-      - name: Forks
-        run: real/forks ours
-      - name: Demo
-        if: always()
-        run: real/demo ours
-      - name: Prove
+      - if: matrix.what != 'keys'
+        run: real/${{ matrix.what }} ours
+      - if: matrix.what == 'keys'
         run: |
           . ~/virtax-real/env
           export VIRTAX_API VIRTAX_API_KEY

@@ -224,6 +224,19 @@ pub fn used(state: &State, key: &str) -> Used {
     used
 }
 
+/// How many machines more `key` may make now, by its own limit and by those
+/// of the keys it was made with; none for a key without limits.
+pub fn room(state: &State, key: &str) -> Option<u32> {
+    line(state, key)
+        .iter()
+        .filter_map(|key| {
+            let most = u64::from(limits(state, key)?.machines);
+            let left = most.saturating_sub(used(state, key).machines);
+            u32::try_from(left).ok()
+        })
+        .min()
+}
+
 /// The first limit of `key`, or of a key it was made with, that what there
 /// is now is past.
 fn over(state: &State, key: &str) -> Option<proto::OverKeyLimit> {

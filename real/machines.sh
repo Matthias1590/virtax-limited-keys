@@ -36,7 +36,7 @@ begin() {
     # Newer rules are agreed on a little after every node runs what knows them.
     for _ in $(seq 90); do
         made=$(VIRTAX_API_KEY=$operator vx key create --from-point "$point" --network "$network" --machines "$most" \
-            --cpus "$most" --memory 6G --storage 900G --json 2>/dev/null) && break
+            --cpus "$most" --memory "${most}G" --storage "$((900 + most * 20))G" --json 2>/dev/null) && break
         sleep 1
     done
     key=$(jq -r .key.id <<<"$made")

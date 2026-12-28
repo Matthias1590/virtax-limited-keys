@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# real/many <directory>: on the cluster real/up made with FORKD, as many machines as one small host holds: all the
+# copies of one call at once, and a tree of them as deep as a chessboard has rows.
+set -euo pipefail
+. "${REAL_DIR:-$HOME/virtax-real}/env"
+programs=$1
+. "$(dirname "$0")/machines.sh"
+template docker.io/library/busybox:1.37 128M "$programs/fork-try" "$programs/queens"
+
+echo "== ${MANY:=33} machines from one"
+most=$MANY
+begin "exec /bin/fork-try $most 3"
+until_said 'fork-try: ' 400
+free -m
+said
+said | grep -q 'fork-try: held'
+
+
+echo "== a tree as deep as the board"
+most=60
+begin "exec /bin/queens ${N:-5}"
+started=$SECONDS
+"$programs/forktop" --record >tree &
+top=$!
+until_said ' ways' 400
+sleep 2
+kill $top
+said
+echo "$(grep -o 'mch_[0-9a-f]*' tree | sort -u | wc -l) machines in all, at most $(awk '/^@/ && $2 > m { m = $2 } END { print m }' tree) at once, $((SECONDS - started)) s"
+away

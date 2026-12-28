@@ -217,6 +217,18 @@ pub fn kill(machine: &str) -> Result<(), Error> {
     }
 }
 
+/// Ends this copy with `code`: the machine, whatever its command is, not only
+/// the program that calls this.
+pub fn exit(code: u8) -> Result<std::convert::Infallible, Error> {
+    match insist("POST", &format!("/exit?code={code}"), "")? {
+        // It is held up no longer than it takes to stop it.
+        (200, _) => loop {
+            std::thread::park();
+        },
+        other => refused(other),
+    }
+}
+
 /// Leaves `word`, of at most 255 characters, for the machine that made this
 /// one: its [`wait`] tells it.
 pub fn say(word: &str) -> Result<(), Error> {

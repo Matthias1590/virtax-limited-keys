@@ -32,6 +32,10 @@ message ApiKey {
   // From rules 14: the limited key this one was made with. It is revoked with
   // that key, and what it makes counts against that key's limits too.
   optional string parent = 10;
+  // How many machines more there may be with the key now, by its own limit and
+  // those of the keys it was made with. Only told by the API to who asks for
+  // the one key, never kept.
+  optional uint32 room = 11;
 }
 
 // From rules 14: a key with limits sees and changes only what was made with

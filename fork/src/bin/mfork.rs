@@ -10,12 +10,13 @@
 
 use std::process::ExitCode;
 
-use virtax_fork::{Error, Fork, fork, fork_within, kill, me, say, wait};
+use virtax_fork::{Error, Fork, exit, fork, fork_within, kill, me, say, wait};
 
 const USAGE: &str = "mfork COPIES [EACH]    copy this machine; each copy may come to EACH machines
 mfork wait MACHINE     wait until a copy ended, remove it, tell its code and what it said
 mfork kill MACHINE     end a copy and all that was made from it
 mfork say WORD         leave a word for the machine this is a copy of
+mfork exit CODE        end this copy with CODE, whatever runs in it
 mfork me               this machine's id";
 
 fn run(words: &[&str]) -> Result<String, Error> {
@@ -42,6 +43,9 @@ fn run(words: &[&str]) -> Result<String, Error> {
         ["say", word] => {
             say(word)?;
             String::new()
+        }
+        ["exit", code] if code.parse::<u8>().is_ok() => {
+            match exit(code.parse().unwrap_or(1))? {}
         }
         ["me"] => me()?,
         [copies] if copies.parse::<usize>().is_ok() => told(fork(copies.parse().unwrap_or(1))?),

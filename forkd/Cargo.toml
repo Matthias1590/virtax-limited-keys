@@ -11,6 +11,10 @@ publish.workspace = true
 name = "forkd"
 path = "src/main.rs"
 
+[features]
+# For the proof alone: forkd ends wherever it is told to.
+dies = []
+
 [dependencies]
 anyhow.workspace = true
 bytes.workspace = true
