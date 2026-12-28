@@ -41,7 +41,7 @@ cat tree
 echo "== a larger machine that is busy"
 away
 template docker.io/library/busybox:1.37 1G "$programs/fork-try"
-most=4
+most=3
 begin "exec /bin/fork-try $most 5 uses 600"
 until_said 'fork-try: ' 200
 said

@@ -36,7 +36,7 @@ killed=0
 while [ $killed -lt "$KILLS" ]; do
     sleep "$((RANDOM % 2)).$((RANDOM % 10))"
     # The one that serves; now and then the one that starts it anew too, which the worker then does.
-    if [ $((killed % 70)) = 69 ]; then sudo pkill -9 -x mforkd; else sudo pkill -9 -n -x mforkd; fi && killed=$((killed + 1)) || true
+    if [ $((killed % 70)) = 69 ]; then sudo pkill -9 -x mforkd; else sudo pkill -9 -f '[-]-serves$'; fi && killed=$((killed + 1)) || true
     if [ $((killed % 10)) = 0 ] && said | grep -q 'fork-try: '; then break; fi
 done
 until_said 'fork-try: ' 240

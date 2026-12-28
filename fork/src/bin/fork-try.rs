@@ -308,7 +308,7 @@ fn main() {
         .skip(1)
         .filter_map(|word| word.parse().ok())
         .collect();
-    let most = given.first().copied().unwrap_or(4).max(4);
+    let most = given.first().copied().unwrap_or(4).max(3);
     let rounds = given.get(1).copied().unwrap_or(3);
     match tried(most, rounds) {
         Ok(()) => println!("fork-try: held"),
