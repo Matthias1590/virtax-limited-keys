@@ -9,11 +9,31 @@ disk=$(vx disk from-image docker.io/library/busybox:1.37 --name forks --json | j
 vx disk wait "$disk" >/dev/null
 machine=$(vx machine create "$disk" --name forks --memory 256M --net "eth0=$network" --command /bin/sh --json -- \
     -c 'until [ -e /ready ]; do sleep 0.1; done; exec /fork-try' | jq -r .id)
-for _ in $(seq 100); do
-    [ "$(vx machine get "$machine" --json | jq -r .phase)" = running ] && break
-    sleep 0.2
-done
-vx machine exec "$machine" -- sh -c 'cat >/fork-try && chmod +x /fork-try && touch /ready' <"$program"
+running() {
+    for _ in $(seq 100); do
+        [ "$(vx machine get "$1" --json | jq -r .phase)" = running ] && return
+        sleep 0.2
+    done
+    return 1
+}
+running "$machine"
+vx machine exec "$machine" --no-terminal --input -- sh -c 'cat >/fork-try && chmod +x /fork-try && ls -l /fork-try' <"$program"
+
+# forkd copies only what was made with a key that has limits; a released virtax has none.
+if [ -n "${LIMITS:-}" ]; then
+    template=$machine
+    point=$(vx machine capture "$template" --json | jq -r .id)
+    vx point wait "$point" >/dev/null
+    # shellcheck disable=SC2086
+    key=$(vx key create --from-point "$point" --network "$network" $LIMITS --json | jq -r .secret)
+    source=$(vx point get "$point" --json | jq -r '.disks[] | select(.name == "boot") | .disk')
+    export VIRTAX_API_KEY=$key
+    disk=$(vx disk copy "$source" --json | jq -r .id)
+    vx disk wait "$disk" >/dev/null
+    machine=$(vx machine create "$disk" --point "$point" --net "eth0=$network" --json | jq -r .id)
+    running "$machine"
+fi
+vx machine exec "$machine" --no-terminal -- touch /ready
 said() { timeout 5 vx machine logs "$machine" 2>&1 || true; }
 for _ in $(seq 40); do
     said | grep -q 'fork-try is done' && break

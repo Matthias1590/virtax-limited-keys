@@ -87,6 +87,17 @@ fn line(state: &State, key: &str) -> Vec<String> {
     line
 }
 
+/// The limited key the machine, disk or point `id` was made with, if it was
+/// made with one that is still there.
+pub fn owner<'a>(state: &'a State, id: &str) -> Option<&'a proto::ApiKey> {
+    state
+        .table::<Keys>()
+        .in_order()
+        .find(|kept| kept.owns.iter().any(|own| own == id))
+        .and_then(of_kept)
+        .filter(|key| key.limits.is_some())
+}
+
 /// What a limited key may see and change: the ids made with it and with the
 /// keys under it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

@@ -7,6 +7,7 @@ use tonic::codegen::http;
 use tower::{Layer, Service};
 use virtax_cluster::state::{Sessions, State};
 use virtax_control_api::access::Unproven;
+use virtax_control_api::proof::FOR_MACHINE;
 
 use crate::api::Api;
 use crate::failure;
@@ -75,6 +76,31 @@ pub fn caller(state: &State, proof: Option<&str>) -> Option<Caller> {
             with: With::Key(key.id.clone()),
             limited: key.limits.is_some(),
         })
+}
+
+/// `caller` as one that calls for `machine`: with the limited key that
+/// machine was made with, so that whoever acts for many machines can do for
+/// each what that machine's key may and nothing else. A limited key acts so
+/// for the machines it reaches alone.
+fn for_machine(state: &State, caller: &Caller, machine: &str) -> Option<Caller> {
+    use virtax_cluster::apply::limited;
+    let own = match self::limited(caller) {
+        None => true,
+        Some(key) => limited::reach(state, &key).is_some_and(|reach| reach.owns(machine)),
+    };
+    let key = limited::owner(state, machine)
+        .filter(|key| own && later(key.expires.as_ref(), SystemTime::now()))?;
+    Some(Caller {
+        person: key.of.clone(),
+        with: With::Key(key.id.clone()),
+        limited: true,
+    })
+}
+
+fn of_no_key() -> tonic::Status {
+    tonic::Status::permission_denied(
+        "the machine this is asked for was made with no limited key this caller may act for",
+    )
 }
 
 pub fn unproven() -> tonic::Status {
@@ -165,7 +191,20 @@ where
             .and_then(|value| value.strip_prefix("Bearer "))
             .filter(|proof| !proof.is_empty())
             .map(str::to_owned);
-        let found = caller(&(self.gate.state)(), proof.as_deref());
+        let mut found = caller(&(self.gate.state)(), proof.as_deref());
+        if let Some(machine) = request.headers().get(FOR_MACHINE)
+            && !open
+            && let Some(caller) = &found
+        {
+            found = machine
+                .to_str()
+                .ok()
+                .and_then(|machine| for_machine(&(self.gate.state)(), caller, machine));
+            if found.is_none() {
+                let refused = refused(request.uri().path(), &of_no_key());
+                return Box::pin(async move { Ok(refused) });
+            }
+        }
         // What needs no proof does the same for everyone, whatever they show.
         let limited = found.as_ref().filter(|_| !open).and_then(limited);
         if let Some(key) = &limited
@@ -390,6 +429,51 @@ mod tests {
             .header("authorization", "Bearer limited")
             .body(body)
             .unwrap()
+    }
+
+    /// A state with a key without limits, `all`, the limited keys `a` and `b`,
+    /// `under` made with `a`, and a machine of each.
+    fn owning() -> State {
+        let mut state = State::default();
+        for (id, parent) in [("all", None), ("a", None), ("b", None), ("under", Some("a"))] {
+            let Ok(_) = state.put::<virtax_cluster::state::Keys>(virtax_cluster::proto::KeptKey {
+                key: Some(virtax_cluster::proto::ApiKey {
+                    id: String::from(id),
+                    of: String::from("ann"),
+                    limits: (id != "all").then(Default::default),
+                    parent: parent.map(String::from),
+                    expires: (id == "b").then_some(prost_types::Timestamp {
+                        seconds: 1,
+                        nanos: 0,
+                    }),
+                    ..Default::default()
+                }),
+                hash: hash(id),
+                owns: vec![format!("machine-{id}")],
+            });
+        }
+        state
+    }
+
+    #[test]
+    fn a_call_for_a_machine_is_made_with_the_key_the_machine_was_made_with() {
+        let state = owning();
+        let with = |key: &str, machine: &str| {
+            let caller = caller(&state, Some(key)).expect("a key");
+            for_machine(&state, &caller, machine).map(|caller| {
+                assert!(caller.limited);
+                caller.with
+            })
+        };
+        let key = |id: &str| Some(With::Key(String::from(id)));
+        assert_eq!(with("all", "machine-a"), key("a"));
+        assert_eq!(with("all", "machine-under"), key("under"));
+        assert_eq!(with("all", "machine-all"), None, "made with no limited key");
+        assert_eq!(with("all", "machine-b"), None, "made with one that expired");
+        assert_eq!(with("all", "nothing"), None);
+        assert_eq!(with("a", "machine-a"), key("a"));
+        assert_eq!(with("a", "machine-under"), key("under"));
+        assert_eq!(with("under", "machine-a"), None, "its parent's machine");
     }
 
     #[tokio::test]
