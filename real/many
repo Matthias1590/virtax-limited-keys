@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# real/many <directory>: on the cluster real/up made with FORKD, as many machines as one small host holds: all the
+# real/many <directory>: on the cluster real/up made with MFORKD, as many machines as one small host holds: all the
 # copies of one call at once, and a tree of them as deep as a chessboard has rows.
 set -euo pipefail
 . "${REAL_DIR:-$HOME/virtax-real}/env"

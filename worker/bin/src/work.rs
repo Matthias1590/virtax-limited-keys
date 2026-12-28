@@ -14113,9 +14113,12 @@ fn waiting_point(state: &State, id: &MachineId) -> Option<PointId> {
 
 /// How long an ask of how a machine's command ended waits before it is
 /// made again after one that failed: doubled after each failure in a row, up
-/// to [`ENDS_AGAIN_AT_MOST`], and back to this once one is answered.
+/// to [`ENDS_AGAIN_AT_MOST`], and back to this once one is answered. A machine
+/// whose command ended waits 5 seconds (init's `HOLD`) to be asked before it
+/// goes off, so a longer pause than that loses the end of a short command on a
+/// host with much to do.
 const ENDS_AGAIN: Duration = Duration::from_secs(1);
-const ENDS_AGAIN_AT_MOST: Duration = Duration::from_secs(30);
+const ENDS_AGAIN_AT_MOST: Duration = Duration::from_secs(2);
 
 /// Checks the machine's init library, replacing it with `library` when it is
 /// another, and counts a replace.

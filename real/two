@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# real/two <directory>: on the two workers real/up-two made, that a family of machines is one wherever each of it runs:
+# its copies come to both workers, are waited for, counted and ended from the other one, and one moves while it lives.
+set -euo pipefail
+. "${REAL_DIR:-$HOME/virtax-real}/env"
+programs=$1
+. "$(dirname "$0")/machines.sh"
+vx node list
+template docker.io/library/busybox:1.37 128M "$programs/fork-try" "$programs/mfork"
+
+where() { vx machine list --json | jq -r '.. | objects | select(.id? // "" | startswith("mch_")) | "\(.id) \(.on // .worker // .node // "?")"' | sort -u; }
+vx machine get "$template" --json
+
+echo "== as on one worker"
+most=5
+begin "exec /bin/fork-try $most 5"
+operator_sees() { VIRTAX_API_KEY=$operator where; }
+while ! said | grep -q 'fork-try: '; do
+    operator_sees >>seen
+    [ $SECONDS -lt 1200 ] || break
+    sleep 0.3
+done
+said
+said | grep -q 'fork-try: held'
+echo "machines seen on each worker:"
+sort -u seen | awk -v me="$machine" -v t="$template" '$1 != me && $1 != t { n[$2]++ } END { for (on in n) print on, n[on]; exit length(n) < 2 }'
+away
+
+echo "== a copy that moves"
+template docker.io/library/busybox:1.37 128M "$programs/fork-try" "$programs/mfork"
+most=5
+begin 'set -- $(mfork 1 3)
+if [ "$1" = copy ]; then
+    until [ -e /moved ]; do sleep 0.1; done
+    set -- $(mfork 1)
+    if [ "$1" = copy ]; then mfork say grandchild; while :; do sleep 1; done; fi
+    mfork say "moved, then made $2"
+    mfork exit 7
+fi
+echo "made $2"
+echo "ended: $(mfork wait $2)"
+echo "left: $(mfork 4)"
+echo two: held'
+until_said 'made mch' 120
+copy=$(said | grep -o 'made mch_[0-9a-f]*' | head -1 | cut -d' ' -f2)
+export VIRTAX_API_KEY=$operator
+running "$copy"
+was=$(where | grep "$copy")
+vx machine move "$copy"
+now=$(where | grep "$copy")
+echo "was $was, now $now"
+[ "$was" != "$now" ]
+vx machine exec "$copy" -- touch /moved
+until_said 'two: held' 200
+said
+said | grep -q '^ended: 7 moved, then made mch_'
+away

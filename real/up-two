@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+# As real/up with MFORKD, but with two workers: each in a virtual machine with a kernel of its own on this host, which is
+# the control node and has the disk both keep everything on, reached over NVMe/TCP. For a throwaway machine alone.
+# After scripts/workers-up.sh of github.com/nwabu001/headroom, which showed that this can be done on a GitHub runner.
+set -euo pipefail
+
+ours=$(realpath "$1")
+MFORKD=$(realpath "$MFORKD")
+version=${VIRTAX_VERSION:-0.1.25}
+from=https://storage.googleapis.com/virtax-releases
+image=https://cloud-images.ubuntu.com/releases/resolute/release/ubuntu-26.04-server-cloudimg-amd64.img
+here=${REAL_DIR:-$HOME/virtax-real}
+net=192.168.78 pool=00000000-0000-4000-8000-0000000000f0 subsystem=nqn.2026-12.mfork:pool
+workers=("$net.10" "$net.11")
+
+[ -e /dev/kvm ] || { echo "real/up-two: no /dev/kvm here" >&2; exit 1; }
+if [ -n "${GITHUB_ACTIONS:-}" ]; then
+    sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache /opt/ghc /usr/local/.ghcup /opt/az /opt/microsoft /opt/google /usr/local/julia* /usr/lib/jvm
+fi
+sudo apt-get update -qq
+sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils >/dev/null
+sudo modprobe -a nvmet nvmet-tcp 2>/dev/null || {
+    sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" >/dev/null
+    sudo modprobe -a nvmet nvmet-tcp
+}
+
+mkdir -p "$here/bin" && cd "$here"
+curl -fsSL --retry 3 -o base.img "$image" &
+for file in virtax-install-linux-x86_64 vx-linux-x86_64.tar.gz SHA256SUMS; do
+    curl -fsSL --retry 3 -o "$file" "$from/releases/$version/$file"
+done
+sha256sum --check --ignore-missing --strict SHA256SUMS
+install -m 755 virtax-install-linux-x86_64 bin/virtax-install
+tar -xzf vx-linux-x86_64.tar.gz -C bin vx
+wait %1
+
+# The nodes' own network, and from there to the outside.
+card=$(ip -4 route get 1.1.1.1 | sed -n 's/.* dev \([^ ]*\).*/\1/p')
+sudo ip link add workers type bridge
+sudo ip addr add "$net.1/24" dev workers
+sudo ip link set workers up
+sudo sysctl -qw net.ipv4.ip_forward=1
+sudo iptables -t nat -A POSTROUTING -s "$net.0/24" ! -d "$net.0/24" -o "$card" -j MASQUERADE
+sudo iptables -I FORWARD -i workers -j ACCEPT
+sudo iptables -I FORWARD -o workers -j ACCEPT
+
+# One disk for both. It is sparse: a pool is handed out in pieces of 64 GiB.
+truncate -s 256G pool.img
+sudo sh -euc "
+    mountpoint -q /sys/kernel/config || mount -t configfs none /sys/kernel/config
+    cd /sys/kernel/config/nvmet
+    mkdir -p subsystems/$subsystem/namespaces/1 ports/1
+    echo 1 >subsystems/$subsystem/attr_allow_any_host
+    echo $here/pool.img >subsystems/$subsystem/namespaces/1/device_path
+    echo $pool >subsystems/$subsystem/namespaces/1/device_nguid
+    echo 1 >subsystems/$subsystem/namespaces/1/buffered_io
+    echo 1 >subsystems/$subsystem/namespaces/1/enable
+    echo ipv4 >ports/1/addr_adrfam
+    echo tcp >ports/1/addr_trtype
+    echo $net.1 >ports/1/addr_traddr
+    echo 4420 >ports/1/addr_trsvcid
+    ln -s /sys/kernel/config/nvmet/subsystems/$subsystem ports/1/subsystems/$subsystem"
+
+mkdir -p ~/.ssh && chmod 700 ~/.ssh && chmod go-w ~
+[ -e ~/.ssh/id_ed25519 ] || ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519
+cat ~/.ssh/id_ed25519.pub >>~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys
+sudo systemctl start ssh
+ssh-keyscan "$net.1" >>~/.ssh/known_hosts 2>/dev/null
+
+for i in 0 1; do
+    mac=52:54:00:78:00:1$i
+    qemu-img create -q -f qcow2 -F qcow2 -b base.img "worker-$i.qcow2" 60G
+    cat >"worker-$i.user" <<YAML
+#cloud-config
+hostname: worker-$i
+ssh_authorized_keys: ["$(cat ~/.ssh/id_ed25519.pub)"]
+YAML
+    cat >"worker-$i.net" <<YAML
+version: 2
+ethernets:
+  eth0:
+    match: { macaddress: "$mac" }
+    set-name: eth0
+    addresses: [${workers[$i]}/24]
+    routes: [{ to: default, via: $net.1 }]
+    nameservers: { addresses: [1.1.1.1, 8.8.8.8] }
+YAML
+    cloud-localds -N "worker-$i.net" "worker-$i.seed" "worker-$i.user"
+    sudo ip tuntap add "tap$i" mode tap
+    sudo ip link set "tap$i" master workers up
+    sudo qemu-system-x86_64 -name "worker-$i" -machine q35,accel=kvm -cpu host -smp "${WORKER_CPUS:-2}" \
+        -m "${WORKER_MEMORY:-3G}" -display none -daemonize -serial "file:$here/worker-$i.console" \
+        -drive "file=worker-$i.qcow2,if=virtio,cache=unsafe" -drive "file=worker-$i.seed,if=virtio,format=raw" \
+        -netdev "tap,id=n,ifname=tap$i,script=no,downscript=no" -device "virtio-net-pci,netdev=n,mac=$mac"
+done
+for at in "${workers[@]}"; do
+    for _ in $(seq 180); do ssh-keyscan -T 2 "$at" 2>/dev/null | grep -q . && break; sleep 1; done
+    ssh-keyscan "$at" >>~/.ssh/known_hosts 2>/dev/null
+    ssh "ubuntu@$at" 'cloud-init status --wait >/dev/null || true; uname -nr; ls /dev/kvm; free -m' || {
+        tail -30 worker-*.console
+        exit 1
+    }
+done
+
+mkdir -p mforkd && cp "$MFORKD" mforkd/mforkd
+printf 'FROM ubuntu:26.04\nCOPY mforkd /bin/mforkd\nENTRYPOINT ["/bin/mforkd"]\n' >mforkd/Dockerfile
+sudo docker run -d --name registry --network host registry:2 >/dev/null
+sudo docker build -q -t localhost:5000/mforkd:1 mforkd && sudo docker push -q localhost:5000/mforkd:1
+
+cat >cluster.toml <<TOML
+[release]
+url = "$from"
+version = "$version"
+
+[cluster]
+raise_after = 1
+name_servers = ["1.1.1.1", "8.8.8.8"]
+
+[cluster.worker]
+outside = "eth0"
+
+[cluster.worker.storage.target]
+paths = ["$net.1:4420"]
+subsystem = "$subsystem"
+
+[cluster.worker.storage.pools.shared]
+nguid = "$pool"
+
+[[control]]
+name = "ctl-0"
+ssh = "$USER@$net.1"
+at = "$net.1"
+TOML
+for i in 0 1; do
+    cat >>cluster.toml <<TOML
+
+[[worker]]
+name = "worker-$i"
+ssh = "ubuntu@${workers[$i]}"
+at = "${workers[$i]}"
+
+[worker.storage.target]
+host_nqn = "nqn.2026-12.mfork:worker-$i"
+host_id = "00000000-0000-4000-8000-00000000000$i"
+TOML
+done
+time bin/virtax-install up cluster.toml
+# mforkd is given the key the cluster has only now.
+cat >>cluster.toml <<TOML
+
+[[cluster.host_services]]
+name = "mforkd"
+at = "10.64.0.10"
+image = "$net.1:5000/mforkd:1"
+command = ["/bin/mforkd"]
+variables = { VIRTAX_API = "$net.1", VIRTAX_API_KEY = "$(cat .virtax-state/api-key)" }
+TOML
+time bin/virtax-install up cluster.toml
+
+for at in "${workers[@]}"; do ssh "ubuntu@$at" sudo systemctl stop virtax-worker; done
+sudo systemctl stop virtax-control
+for program in "$ours"/virtax-*; do
+    sudo install -m 755 "$program" "/usr/local/bin/${program##*/}"
+    for at in "${workers[@]}"; do
+        ssh "ubuntu@$at" "sudo install -m 755 /dev/stdin /usr/local/bin/${program##*/}" <"$program"
+    done
+done
+[ ! -e "$ours/vx" ] || install -m 755 "$ours/vx" bin/vx
+sudo systemctl start virtax-control
+for at in "${workers[@]}"; do ssh "ubuntu@$at" sudo systemctl start virtax-worker; done
+
+cat >env <<ENV
+export PATH="$here/bin:\$PATH" VIRTAX_API=$net.1 VIRTAX_API_KEY=$(cat .virtax-state/api-key) WORKERS="${workers[*]}"
+ENV
+chmod 600 env

@@ -1,4 +1,4 @@
-//! What forkd does in the cluster, each in the name of the machine that asks
+//! What mforkd does in the cluster, each in the name of the machine that asks
 //! for it.
 //!
 //! Every copy is made with a key of its own, made with the key of the machine
@@ -68,16 +68,16 @@ pub fn over(machine: &Placed) -> bool {
     machine.phase() == model::Phase::Stopped && machine.wanted() == model::Phase::Stopped
 }
 
-/// The place where forkd is to end next, in a build with the feature `dies`.
+/// The place where mforkd is to end next, in a build with the feature `dies`.
 #[cfg(feature = "dies")]
 pub static DIES_AT: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 
-/// A place where forkd may end, as it may anywhere. With the feature `dies` it
+/// A place where mforkd may end, as it may anywhere. With the feature `dies` it
 /// does, when it was told to.
 fn step(name: &str) {
     #[cfg(feature = "dies")]
     if DIES_AT.lock().is_ok_and(|at| *at == name) {
-        println!("forkd dies at {name}");
+        println!("mforkd dies at {name}");
         std::process::abort();
     }
     #[cfg(not(feature = "dies"))]
@@ -255,7 +255,7 @@ impl Family {
         self.0.machine.clone().stop(stop).await.map(|_| ())
     }
 
-    /// The disks forkd made.
+    /// The disks mforkd made.
     async fn ours(&self) -> Result<HashMap<String, bool>, Status> {
         let list = disk::ListRequest::default();
         let all = self.0.disk.clone().list(list).await?.into_inner().disks;
@@ -320,7 +320,7 @@ impl Family {
     }
 
     /// The point `of` was captured in for its call `call`: the one there is
-    /// when a forkd before this one began it, else a new one.
+    /// when a mforkd before this one began it, else a new one.
     async fn captured(&self, of: &Placed, call: &str) -> Result<model::Point, Status> {
         let begun = self.points().await?.into_iter().find(|point| goes_on(point, &of.id, call));
         if let Some(point) = begun {
@@ -517,7 +517,7 @@ impl Family {
             .collect())
     }
 
-    /// Whether the call `call` of `of` still has copies to make: a forkd
+    /// Whether the call `call` of `of` still has copies to make: a mforkd
     /// before this one ended before it was through.
     pub async fn goes_on(&self, of: &str, call: &str) -> Result<bool, Status> {
         let points = self.points().await?;
@@ -606,7 +606,7 @@ impl Family {
     }
 
     /// Puts away the points that copies of `of` were made from and that a
-    /// forkd before this one left.
+    /// mforkd before this one left.
     async fn points_used(&self, of: &str) -> Result<(), Status> {
         for point in self.points().await? {
             let was = point.labels.get(POINT).is_some_and(|id| id == of);
@@ -617,7 +617,7 @@ impl Family {
         Ok(())
     }
 
-    /// Puts away what a forkd that ended in the middle of a fork of `of` left
+    /// Puts away what a mforkd that ended in the middle of a fork of `of` left
     /// half made, so that it can be made anew: nothing of `of` is being
     /// copied now. What the copies are made from stays while a call may go on
     /// with it.
@@ -637,7 +637,7 @@ impl Family {
                 without.insert(key.id);
             }
         }
-        // What the forkd before asked for last may have come in meanwhile.
+        // What the mforkd before asked for last may have come in meanwhile.
         let ours = self.ours().await?;
         for copy in self.machines(labelled([(OF, of)])).await? {
             if label(&copy, KEY).is_some_and(|key| without.contains(key)) {
@@ -663,7 +663,7 @@ impl Family {
         Ok(self.0.point.clone().list(list).await?.into_inner().points)
     }
 
-    /// Removes the disks forkd made that no key of a copy, no machine and no
+    /// Removes the disks mforkd made that no key of a copy, no machine and no
     /// point has any more: what a fork that was cut short left.
     async fn strays_gone(&self) -> Result<(), Status> {
         let ours = self.ours().await?;

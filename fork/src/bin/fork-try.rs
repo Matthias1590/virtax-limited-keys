@@ -3,13 +3,20 @@
 //!
 //!     fork-try <most> [rounds]
 //!
-//! With the word `dies` after those, forkd ends in the middle of it too.
+//! With the word `dies` after those, mforkd ends in the middle of it too.
 //! It ends with "fork-try: held", or with what did not hold.
 
+use std::collections::HashSet;
+use std::fs::Permissions;
+use std::io::{ErrorKind, Read, Write};
+use std::net::TcpStream;
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
 use std::process::exit;
 use std::time::{Duration, Instant};
 
-use virtax_fork::{FORKD, Error, Fork, exit as end_copy, fork, fork_within, kill, me, say, wait};
+use virtax_fork::copied::HOOKS;
+use virtax_fork::{MFORKD, Error, Fork, exit as end_copy, fork, fork_within, kill, me, say, wait};
 
 type Tried = Result<(), Box<dyn std::error::Error>>;
 
@@ -56,6 +63,66 @@ fn copies_go_on(copies: usize, round: usize) -> Tried {
         "ok: round {round}: {copies} copies in {} ms, each with the memory and the disk of the call, waited for after {} ms",
         took.as_millis(),
         began.elapsed().as_millis()
+    );
+    Ok(())
+}
+
+/// A connection to the outside is the original's alone: in a copy whoever
+/// reads from it is told at once that it is over, and can connect again. What
+/// the owner of the machine wants made anew in each copy is, before the call
+/// returns, and no two have the same random numbers.
+fn a_copy_is_put_right(copies: usize) -> Tried {
+    let hook = Path::new(HOOKS).join("10-renew");
+    std::fs::create_dir_all(HOOKS)?;
+    let script = "#!/bin/sh\necho $1 $(head -c 16 /dev/urandom | od -An -tx1) >/renewed\n";
+    std::fs::write(&hook, script)?;
+    std::fs::set_permissions(&hook, Permissions::from_mode(0o755))?;
+
+    // mforkd is outside too. Half a question, so that it waits for the rest.
+    let mut line = TcpStream::connect(MFORKD)?;
+    line.write_all(b"GET /me HTTP/1.1\r\nhost: mforkd\r\n")?;
+    let mut read = line.try_clone()?;
+    read.set_read_timeout(Some(Duration::from_secs(20)))?;
+    let reader = std::thread::spawn(move || {
+        let mut answer = [0; 512];
+        let read = read.read(&mut answer);
+        read.map(|read| String::from_utf8_lossy(&answer[..read]).into_owned())
+    });
+    let original = me()?;
+    let made = match fork(copies)? {
+        Fork::Copy(nth) => {
+            let back = Instant::now();
+            let told = reader.join().map_err(|_| "the reader")?;
+            let after = back.elapsed().as_millis();
+            let cut = told.is_err_and(|error| error.kind() != ErrorKind::WouldBlock);
+            let again = TcpStream::connect(MFORKD).is_ok();
+            let renewed = std::fs::read_to_string("/renewed")?;
+            say(&format!("{cut} {again} {after} {}", renewed.trim()))?;
+            match end_copy(u8::try_from(nth)?)? {}
+        }
+        Fork::Original(made) => made.into_iter().flatten().collect::<Vec<_>>(),
+    };
+    line.write_all(b"connection: close\r\n\r\n")?;
+    let answer = reader.join().map_err(|_| "the reader")??;
+    ensure!(answer.starts_with("HTTP/1.1 200"), "the original's line: {answer:?}");
+    ensure!(!Path::new("/renewed").exists(), "the hook ran in the original");
+    ensure!(made.len() == copies, "{} of {copies} copies", made.len());
+    let (mut random, mut slowest) = (HashSet::new(), 0);
+    for (nth, machine) in made.iter().enumerate() {
+        let said = wait(machine)?.said.unwrap_or_default();
+        let words: Vec<&str> = said.split_whitespace().collect();
+        ensure!(
+            words.len() == 20 && words[..2] == ["true", "true"] && words[3] == nth.to_string(),
+            "copy {nth} of {original}: {said}"
+        );
+        slowest = slowest.max(words[2].parse::<u64>()?);
+        random.insert(words[4..].join(""));
+    }
+    ensure!(random.len() == copies, "random numbers twice: {random:?}");
+    ensure!(slowest < 1000, "a copy waited {slowest} ms");
+    std::fs::remove_file(&hook)?;
+    println!(
+        "ok: the original's connection goes on, each of {copies} copies is told within {slowest} ms that it has none and connects again, and each has random numbers of its own"
     );
     Ok(())
 }
@@ -125,22 +192,22 @@ fn a_bomb_is_ended(most: usize) -> Tried {
     all_there_may_be(most, "after the bomb")
 }
 
-/// Where a forkd built with the feature `dies` ends when it is told to: all
+/// Where a mforkd built with the feature `dies` ends when it is told to: all
 /// the places where it may leave something half done.
 const PLACES: [&str; 11] = [
     "capture", "captured", "key", "disk", "machine", "made", "done", "used", "revoked", "stopped",
     "emptied",
 ];
 
-/// The same with a forkd that ends at each of those places, once.
-fn forkd_dies(copies: usize) -> Tried {
+/// The same with a mforkd that ends at each of those places, once.
+fn mforkd_dies(copies: usize) -> Tried {
     for (round, place) in PLACES.into_iter().enumerate() {
         let told = std::process::Command::new("wget")
             .args(["-q", "-O", "/dev/null", "--post-data=", "-T", "5"])
-            .arg(format!("http://{FORKD}/dies?at={place}"))
+            .arg(format!("http://{MFORKD}/dies?at={place}"))
             .status()?;
-        ensure!(told.success(), "forkd is not built to end at \"{place}\"");
-        println!("forkd is to end at \"{place}\"");
+        ensure!(told.success(), "mforkd is not built to end at \"{place}\"");
+        println!("mforkd is to end at \"{place}\"");
         copies_go_on(copies, round + 1)?;
     }
     Ok(())
@@ -151,8 +218,9 @@ fn tried(most: usize, rounds: usize) -> Tried {
     for round in 1..=rounds {
         copies_go_on(most - 1, round)?;
     }
+    a_copy_is_put_right(most - 1)?;
     if std::env::args().any(|word| word == "dies") {
-        forkd_dies(most - 1)?;
+        mforkd_dies(most - 1)?;
     }
     all_there_may_be(most, "after those")?;
     a_bomb_is_ended(most)

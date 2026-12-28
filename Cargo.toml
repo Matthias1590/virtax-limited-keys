@@ -20,7 +20,7 @@ members = [
     "guest/program",
     "guest/kernel",
     "fork",
-    "forkd",
+    "mforkd",
     "ingress/bin",
     "installer",
     "machine",

@@ -63,11 +63,11 @@ jobs:
             find . -path ./target -prune -o -path ./.git -prune -o -type f -print0 | xargs -0 touch -d 2026-01-01
             git diff --name-only -z --diff-filter=d "$built" | xargs -0r touch
           fi
-          time cargo build --release --locked -p virtax-control -p virtax-worker -p virtax-cli -p virtax-real -p virtax-forkd --features virtax-forkd/dies
+          time cargo build --release --locked -p virtax-control -p virtax-worker -p virtax-cli -p virtax-real -p virtax-mforkd --features virtax-mforkd/dies
           # What runs in a machine finds no libraries there.
           RUSTFLAGS="-C target-feature=+crt-static" cargo build --release --locked --target x86_64-unknown-linux-gnu -p virtax-fork
           git rev-parse HEAD > target/built
-          mkdir ours && cp target/release/{virtax-control,virtax-worker,vx,limited-key-proof,forkd,forktop} target/x86_64-unknown-linux-gnu/release/{fork-try,mfork,queens} ours/ && ls -lh ours && df -h /
+          mkdir ours && cp target/release/{virtax-control,virtax-worker,vx,limited-key-proof,mforkd,forktop} target/x86_64-unknown-linux-gnu/release/{fork-try,mfork,queens} ours/ && ls -lh ours && df -h /
       - uses: actions/upload-artifact@v7
         with: { name: ours, path: ours, compression-level: 1 }
       - uses: actions/cache/save@v5
@@ -83,7 +83,7 @@ jobs:
       fail-fast: false
       matrix:
         # Only that one again when the commit says so.
-        what: ${{ fromJSON(contains(github.event.head_commit.message, '[many]') && '["many"]' || '["forks", "demo", "many", "keys"]') }}
+        what: ${{ fromJSON(contains(github.event.head_commit.message, '[many]') && '["many"]' || contains(github.event.head_commit.message, '[forks]') && '["forks"]' || '["forks", "demo", "many", "keys"]') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
@@ -93,10 +93,10 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
       - if: github.ref == 'refs/heads/run/again'
         run: |
-          cargo build --locked -p virtax-real -p virtax-forkd --features virtax-forkd/dies
+          cargo build --locked -p virtax-real -p virtax-mforkd --features virtax-mforkd/dies
           RUSTFLAGS="-C target-feature=+crt-static" cargo build --locked --target x86_64-unknown-linux-gnu -p virtax-fork
-          cp target/debug/{limited-key-proof,forkd,forktop} target/x86_64-unknown-linux-gnu/debug/{fork-try,mfork,queens} ours/
-      - run: chmod +x ours/* && FORKD=ours/forkd real/up ours
+          cp target/debug/{limited-key-proof,mforkd,forktop} target/x86_64-unknown-linux-gnu/debug/{fork-try,mfork,queens} ours/
+      - run: chmod +x ours/* && MFORKD=ours/mforkd real/up ours
         env: { POOL: "${{ matrix.what == 'many' && '24GiB' || '12GiB' }}" }
       - if: matrix.what != 'keys'
         run: real/${{ matrix.what }} ours
@@ -107,5 +107,45 @@ jobs:
           RESTART="sudo systemctl reset-failed virtax-control; sudo systemctl restart virtax-control" ours/limited-key-proof 10
       - if: always()
         run: |
-          sudo cat /var/lib/virtax/services/host/forkd/log
+          sudo cat /var/lib/virtax/services/host/mforkd/log
           sudo journalctl -u 'virtax-worker*' -u virtax-control -o short-precise --no-pager | cut -c 1-400 | tail -8000
+
+  # Two workers, each in a virtual machine: a machine in one of them is three levels deep, which takes minutes to boot on
+  # an AMD host. Which host a job gets is chance, so there are a few, and one that has an AMD host does nothing.
+  two:
+    needs: build
+    if: always() && (needs.build.result == 'success' || github.ref == 'refs/heads/run/again')
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [1, 2, 3]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - id: host
+        run: |
+          grep -m1 'model name' /proc/cpuinfo; nproc; free -m; uname -r
+          grep -q GenuineIntel /proc/cpuinfo && echo fit=yes >>"$GITHUB_OUTPUT" || echo "AMD: nothing is tried here"
+      - if: steps.host.outputs.fit
+        uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - if: steps.host.outputs.fit
+        run: gh run download "$( [ "$GITHUB_REF" = refs/heads/run/again ] && cat real/built-by || echo "$GITHUB_RUN_ID" )" -n ours -D ours
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - if: steps.host.outputs.fit && github.ref == 'refs/heads/run/again'
+        run: |
+          cargo build --locked -p virtax-real -p virtax-mforkd --features virtax-mforkd/dies
+          RUSTFLAGS="-C target-feature=+crt-static" cargo build --locked --target x86_64-unknown-linux-gnu -p virtax-fork
+          cp target/debug/{limited-key-proof,mforkd,forktop} target/x86_64-unknown-linux-gnu/debug/{fork-try,mfork,queens} ours/
+      - if: steps.host.outputs.fit
+        run: chmod +x ours/* && MFORKD=ours/mforkd real/up-two ours
+        env: { WORKER_MEMORY: 2600M }
+      - if: steps.host.outputs.fit
+        run: timeout 1500 real/two ours
+      - if: always() && steps.host.outputs.fit
+        run: |
+          for at in 192.168.78.10 192.168.78.11; do
+            echo "--- $at"
+            ssh -o ConnectTimeout=5 "ubuntu@$at" 'sudo cat /var/lib/virtax/services/host/mforkd/log; free -m; sudo journalctl -u "virtax-worker*" -o short-precise --no-pager | cut -c 1-300 | tail -1500' || tail -40 ~/virtax-real/worker-*.console
+          done
+          sudo journalctl -u virtax-control -o short-precise --no-pager | cut -c 1-300 | tail -500

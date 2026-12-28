@@ -1,5 +1,5 @@
 [package]
-name = "virtax-forkd"
+name = "virtax-mforkd"
 description = "The host service that copies the machine whose program asks for it"
 license = "Apache-2.0"
 version.workspace = true
@@ -8,11 +8,11 @@ rust-version.workspace = true
 publish.workspace = true
 
 [[bin]]
-name = "forkd"
+name = "mforkd"
 path = "src/main.rs"
 
 [features]
-# For the proof alone: forkd ends wherever it is told to.
+# For the proof alone: mforkd ends wherever it is told to.
 dies = []
 
 [dependencies]

@@ -7,9 +7,11 @@
 //! it made, and [`say`] leaves a word for the machine that made this one.
 //!
 //! There is no secret in the machine, so none is copied with it: the host
-//! service `forkd` is told by the worker which machine is calling, by the
+//! service `mforkd` is told by the worker which machine is calling, by the
 //! address the call comes from, and asks the cluster in that machine's name.
 //! A machine is therefore never taken for the one it is a copy of.
+
+pub mod copied;
 
 use std::fmt;
 use std::fs::File;
@@ -17,8 +19,8 @@ use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::time::{Duration, Instant};
 
-/// Where forkd listens unless `FORKD` says otherwise.
-pub const FORKD: &str = "10.64.0.10:80";
+/// Where mforkd listens unless `MFORKD` says otherwise.
+pub const MFORKD: &str = "10.64.0.10:80";
 
 /// A machine held still for a copy, or started as one, has its connections
 /// cut without being told: nothing here waits longer than this for an answer.
@@ -52,7 +54,7 @@ impl fmt::Display for Error {
         match self {
             Self::Refused(why) => f.write_str(why),
             Self::Interrupted => f.write_str("another process forked this machine meanwhile"),
-            Self::Io(error) => write!(f, "forkd cannot be asked: {error}"),
+            Self::Io(error) => write!(f, "mforkd cannot be asked: {error}"),
         }
     }
 }
@@ -68,17 +70,19 @@ impl From<io::Error> for Error {
 /// How a machine ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Exit {
-    /// The code its program ended with; none when a signal ended it.
+    /// The code its program ended with; none when a signal ended it, or it
+    /// went off before the worker heard the code. One given to [`exit`] is
+    /// never lost.
     pub code: Option<i32>,
     /// What it left with [`say`].
     pub said: Option<String>,
 }
 
 fn ask(method: &str, what: &str, body: &str) -> io::Result<(u16, String)> {
-    let at = std::env::var("FORKD").unwrap_or_else(|_| FORKD.to_owned());
+    let at = std::env::var("MFORKD").unwrap_or_else(|_| MFORKD.to_owned());
     let at: SocketAddr = at
         .parse()
-        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "FORKD is no address"))?;
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "MFORKD is no address"))?;
     let mut stream = TcpStream::connect_timeout(&at, SILENT)?;
     stream.set_read_timeout(Some(match what.starts_with("/fork") {
         true => SILENT,
@@ -87,7 +91,7 @@ fn ask(method: &str, what: &str, body: &str) -> io::Result<(u16, String)> {
     stream.set_write_timeout(Some(SILENT))?;
     write!(
         stream,
-        "{method} {what} HTTP/1.1\r\nhost: forkd\r\nconnection: close\r\ncontent-length: {}\r\n\r\n{body}",
+        "{method} {what} HTTP/1.1\r\nhost: mforkd\r\nconnection: close\r\ncontent-length: {}\r\n\r\n{body}",
         body.len()
     )?;
     let mut answer = String::new();
@@ -104,7 +108,7 @@ fn insist(method: &str, what: &str, body: &str) -> io::Result<(u16, String)> {
     let mut last = Instant::now();
     loop {
         match ask(method, what, body) {
-            // 503: forkd is there and the cluster does not answer it yet.
+            // 503: mforkd is there and the cluster does not answer it yet.
             Ok((429 | 503, _)) if silent.elapsed() < PATIENCE => {}
             Ok(answer) => return Ok(answer),
             Err(error) if error.kind() == io::ErrorKind::InvalidInput => return Err(error),
@@ -157,7 +161,7 @@ fn forked(wanted: &str) -> Result<Fork, Error> {
     let call = u64::from_ne_bytes(random);
     let original = me()?;
     let asking = format!("/fork?call={call:x}&of={original}&{wanted}");
-    // From before the first word of it reaches forkd until the answer is
+    // From before the first word of it reaches mforkd until the answer is
     // read, this may be the original or a copy, so every step is one that
     // both may take.
     let began = Instant::now();
@@ -167,9 +171,11 @@ fn forked(wanted: &str) -> Result<Fork, Error> {
             (200, said) => {
                 let mut words = said.split_whitespace();
                 return match words.next() {
-                    Some("copy") => Ok(Fork::Copy(
-                        words.next().and_then(|nth| nth.parse().ok()).unwrap_or(0),
-                    )),
+                    Some("copy") => {
+                        let nth = words.next().and_then(|nth| nth.parse().ok()).unwrap_or(0);
+                        copied::put_right(nth);
+                        Ok(Fork::Copy(nth))
+                    }
                     _ => Ok(Fork::Original(
                         words
                             .map(|id| (id != "-").then(|| id.to_owned()))
@@ -181,7 +187,7 @@ fn forked(wanted: &str) -> Result<Fork, Error> {
                 std::thread::sleep(a_while(began));
                 asked = insist("GET", &format!("/fork?call={call:x}"), "")?;
             }
-            // forkd was started again, and no copy had been made.
+            // mforkd was started again, and no copy had been made.
             (404, _) if me()? == original => {
                 asked = insist("POST", &asking, "")?;
             }
@@ -214,7 +220,7 @@ pub fn wait(machine: &str) -> Result<Exit, Error> {
 
 /// Ends the copy `machine` and every machine made from it, and removes them.
 /// One that is gone already is no error: it may be this call that did it, to
-/// a forkd that was started again before it could say so.
+/// a mforkd that was started again before it could say so.
 pub fn kill(machine: &str) -> Result<(), Error> {
     let began = Instant::now();
     loop {

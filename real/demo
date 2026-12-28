@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# real/demo <directory>: on the cluster real/up made with FORKD, the two demos, and the tree of machines each makes as
+# real/demo <directory>: on the cluster real/up made with MFORKD, the two demos, and the tree of machines each makes as
 # forktop records it.
 set -euo pipefail
 . "${REAL_DIR:-$HOME/virtax-real}/env"
