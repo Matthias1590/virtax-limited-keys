@@ -30,22 +30,24 @@ said
 said | grep -q 'fork-try: held'
 alone
 
-echo "== mforkd is killed again and again, whatever it does"
-begin "exec /bin/fork-try $most ${ROUNDS:-10}"
-for _ in $(seq 12); do
-    sleep "0.$((RANDOM % 9))"
-    sudo pkill -9 -x mforkd || true
-    said | grep -q 'fork-try: ' && break
-    sleep 1.5
+echo "== mforkd is killed ${KILLS:=200} times at random moments, whatever it does"
+begin "exec /bin/fork-try $most ${KILLED_ROUNDS:-60}"
+killed=0
+while [ $killed -lt "$KILLS" ]; do
+    sleep "$((RANDOM % 2)).$((RANDOM % 10))"
+    # The one that serves; now and then the one that starts it anew too, which the worker then does.
+    if [ $((killed % 70)) = 69 ]; then sudo pkill -9 -x mforkd; else sudo pkill -9 -n -x mforkd; fi && killed=$((killed + 1)) || true
+    if [ $((killed % 10)) = 0 ] && said | grep -q 'fork-try: '; then break; fi
 done
 until_said 'fork-try: ' 240
 said
+echo "killed $killed times"
 said | grep -q 'fork-try: held'
 alone
 
 echo "== mforkd ends at every place where it may leave something half done"
 begin "exec /bin/fork-try $most 1 dies"
-until_said 'fork-try: ' 600 # the worker waits up to half a minute before it starts a service that keeps ending
+until_said 'fork-try: ' 600
 said
 said | grep -q 'fork-try: held'
 [ "$(sudo grep -c '^mforkd dies at' /var/lib/virtax/services/host/mforkd/log)" = 11 ]

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# real/three <directory>: on the three control nodes real/up-three made, that forks, limits and the end of a fork bomb
+# hold while the node that leads the cluster is killed again and again.
+set -euo pipefail
+. "${REAL_DIR:-$HOME/virtax-real}/env"
+programs=$1
+. "$(dirname "$0")/machines.sh"
+vx node list
+template docker.io/library/busybox:1.37 128M "$programs/fork-try"
+leads() { VIRTAX_API_KEY=$operator timeout 2 vx cluster leader --json 2>/dev/null | head -1 | grep -o 'ctl-[0-2]' | head -1; }
+VIRTAX_API_KEY=$operator timeout 5 vx cluster leader --json | head -3 || true
+
+most=5
+begin "exec /bin/fork-try $most ${ROUNDS:-40}"
+killed=0
+while ! said | grep -q 'fork-try: ' && [ $SECONDS -lt 1200 ]; do
+    node=$(leads) || true
+    if [ -n "$node" ]; then
+        controls=($CONTROLS)
+        ssh "ubuntu@${controls[${node#ctl-}]}" sudo systemctl kill -s KILL virtax-control && killed=$((killed + 1)) || true
+    fi
+    sleep "$((3 + RANDOM % 6)).$((RANDOM % 10))"
+done
+until_said 'fork-try: ' 100
+said
+echo "the leader was killed $killed times"
+said | grep -q 'fork-try: held'
+[ $killed -ge 10 ]
+left=$(VIRTAX_API_KEY=$operator vx machine list --json | ids mch | wc -l)
+echo "machines left: $left, the original and what it was made from"
+[ "$left" = 2 ]

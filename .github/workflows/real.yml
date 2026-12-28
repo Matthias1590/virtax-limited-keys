@@ -39,7 +39,7 @@ jobs:
         run: sudo journalctl -u 'virtax-*' --no-pager | tail -80
 
   build:
-    if: github.ref != 'refs/heads/run/released' && github.ref != 'refs/heads/run/again'
+    if: github.ref != 'refs/heads/run/released' && !startsWith(github.ref, 'refs/heads/run/again')
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     env:
@@ -75,28 +75,43 @@ jobs:
           path: target
           key: target-${{ github.sha }}
 
+  # All of the proof, or only what stands in brackets in the commit's message: [many three].
+  which:
+    if: github.ref != 'refs/heads/run/released'
+    runs-on: ubuntu-26.04
+    outputs:
+      what: ${{ steps.which.outputs.what }}
+      two: ${{ steps.which.outputs.two }}
+    steps:
+      - id: which
+        env: { MESSAGE: "${{ github.event.head_commit.message }}" }
+        run: |
+          only=$(sed -n '1s/.*\[\(.*\)\].*/\1/p' <<<"$MESSAGE")
+          for one in ${only:-forks demo many keys three two}; do echo "$one"; done >all
+          grep -qx two all && echo two=yes >>"$GITHUB_OUTPUT"
+          echo "what=$(grep -vx two all | jq -Rnc '[inputs]')" >>"$GITHUB_OUTPUT"
+
   # On run/again: with what an earlier run built, named in real/built-by.
   prove:
-    needs: build
-    if: always() && (needs.build.result == 'success' || github.ref == 'refs/heads/run/again')
+    needs: [build, which]
+    if: always() && (needs.build.result == 'success' || startsWith(github.ref, 'refs/heads/run/again')) && needs.which.outputs.what != '[]'
     strategy:
       fail-fast: false
       matrix:
-        # Only that one again when the commit says so.
-        what: ${{ fromJSON(contains(github.event.head_commit.message, '[many]') && '["many"]' || contains(github.event.head_commit.message, '[two]') && '["forks"]' || '["forks", "demo", "many", "keys"]') }}
+        what: ${{ fromJSON(needs.which.outputs.what) }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - run: gh run download "$( [ "$GITHUB_REF" = refs/heads/run/again ] && cat real/built-by || echo "$GITHUB_RUN_ID" )" -n ours -D ours
+      - run: gh run download "$( [[ "$GITHUB_REF" = refs/heads/run/again* ]] && cat real/built-by || echo "$GITHUB_RUN_ID" )" -n ours -D ours
         env: { GH_TOKEN: "${{ github.token }}" }
-      - if: github.ref == 'refs/heads/run/again'
+      - if: startsWith(github.ref, 'refs/heads/run/again')
         run: |
           cargo build --locked -p virtax-real -p virtax-mforkd --features virtax-mforkd/dies
           RUSTFLAGS="-C target-feature=+crt-static" cargo build --locked --target x86_64-unknown-linux-gnu -p virtax-fork
           cp target/debug/{limited-key-proof,mforkd,forktop} target/x86_64-unknown-linux-gnu/debug/{fork-try,mfork,queens} ours/
-      - run: chmod +x ours/* && MFORKD=ours/mforkd real/up ours
+      - run: chmod +x ours/* && MFORKD=ours/mforkd real/up${{ matrix.what == 'three' && '-three' || '' }} ours
         env: { POOL: "${{ matrix.what == 'many' && '24GiB' || '12GiB' }}" }
       - if: matrix.what != 'keys'
         run: real/${{ matrix.what }} ours
@@ -113,8 +128,8 @@ jobs:
   # Two workers, each in a virtual machine: a machine in one of them is three levels deep, which takes minutes to boot on
   # an AMD host. Which host a job gets is chance, so there are a few, and one that has an AMD host does nothing.
   two:
-    needs: build
-    if: always() && (needs.build.result == 'success' || github.ref == 'refs/heads/run/again')
+    needs: [build, which]
+    if: always() && (needs.build.result == 'success' || startsWith(github.ref, 'refs/heads/run/again')) && needs.which.outputs.two
     strategy:
       fail-fast: false
       matrix:
@@ -130,9 +145,9 @@ jobs:
         uses: actions/checkout@v7
         with: { persist-credentials: false }
       - if: steps.host.outputs.fit
-        run: gh run download "$( [ "$GITHUB_REF" = refs/heads/run/again ] && cat real/built-by || echo "$GITHUB_RUN_ID" )" -n ours -D ours
+        run: gh run download "$( [[ "$GITHUB_REF" = refs/heads/run/again* ]] && cat real/built-by || echo "$GITHUB_RUN_ID" )" -n ours -D ours
         env: { GH_TOKEN: "${{ github.token }}" }
-      - if: steps.host.outputs.fit && github.ref == 'refs/heads/run/again'
+      - if: steps.host.outputs.fit && startsWith(github.ref, 'refs/heads/run/again')
         run: |
           cargo build --locked -p virtax-real -p virtax-mforkd --features virtax-mforkd/dies
           RUSTFLAGS="-C target-feature=+crt-static" cargo build --locked --target x86_64-unknown-linux-gnu -p virtax-fork

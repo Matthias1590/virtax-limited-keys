@@ -1,0 +1,34 @@
+# The demos on real virtual machines, in your own fork of this repository: Actions, "try", Run workflow. It takes the
+# programs of the release named below, so nothing is built, and is done in about 8 minutes.
+name: try
+
+on:
+  workflow_dispatch:
+    inputs:
+      queens: { description: "Queens on the chessboard (4 to 6)", default: "5" }
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  try:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      PROGRAMS: https://github.com/Matthias1590/virtax-limited-keys/releases/download/mfork-1
+      N: ${{ inputs.queens }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: |
+          mkdir ours && curl -fsSL "$PROGRAMS/ours.tar.gz" | tar -xz -C ours
+          (cd ours && sha256sum --check --strict ../real/ours.sums)
+      - run: MFORKD=ours/mforkd real/up ours
+        env: { POOL: 24GiB }
+      - run: |
+          real/demo ours | tee said
+          grep -v '^@\|^[├└│ ]*mch_.*  ' said >>"$GITHUB_STEP_SUMMARY"

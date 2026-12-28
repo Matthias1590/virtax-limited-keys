@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# As real/up with MFORKD, but with three control nodes, each in a virtual machine on this host, which is the worker. For a
+# throwaway machine alone.
+set -euo pipefail
+
+ours=$(realpath "$1")
+MFORKD=$(realpath "$MFORKD")
+. "$(dirname "$0")/vms.sh"
+controls=("$(node 0)" "$(node 1)" "$(node 2)")
+api=api.mfork.test
+hosts=$(printf "%s $api\n" "${controls[@]}")
+echo "$hosts" | sudo tee -a /etc/hosts >/dev/null
+sudo sysctl -qw net.ipv4.conf.all.rp_filter=2
+sudo iptables -I FORWARD -s 10.64.0.0/10 -j ACCEPT
+sudo iptables -I FORWARD -d 10.64.0.0/10 -j ACCEPT
+nodes ctl 3 1 "${CONTROL_MEMORY:-900M}"
+image_made "$hosts"
+
+cat >cluster.toml <<TOML
+[release]
+url = "$from"
+version = "$version"
+
+[cluster]
+raise_after = 1
+name_servers = ["1.1.1.1", "8.8.8.8"]
+
+[cluster.worker]
+outside = "$card"
+
+[[worker]]
+name = "worker-0"
+ssh = "$USER@$net.1"
+at = "$net.1"
+
+[worker.storage.pools.local]
+file = "/var/lib/virtax/pool.img"
+size = "${POOL:-12GiB}"
+TOML
+for i in 0 1 2; do
+    cat >>cluster.toml <<TOML
+
+[[control]]
+name = "ctl-$i"
+ssh = "ubuntu@${controls[$i]}"
+at = "${controls[$i]}"
+TOML
+done
+time bin/virtax-install up cluster.toml
+# mforkd is given the key the cluster has only now.
+cat >>cluster.toml <<TOML
+
+[[cluster.host_services]]
+name = "mforkd"
+at = "10.64.0.10"
+image = "localhost:5000/mforkd:1"
+command = ["/bin/mforkd"]
+variables = { VIRTAX_API = "$api", VIRTAX_API_KEY = "$(cat .virtax-state/api-key)" }
+TOML
+time bin/virtax-install up cluster.toml
+
+sudo systemctl stop virtax-worker
+for at in "${controls[@]}"; do ssh "ubuntu@$at" sudo systemctl stop virtax-control; done
+for program in "$ours"/virtax-*; do sudo install -m 755 "$program" "/usr/local/bin/${program##*/}"; done
+ours_on "${controls[@]}"
+[ ! -e "$ours/vx" ] || install -m 755 "$ours/vx" bin/vx
+for at in "${controls[@]}"; do ssh "ubuntu@$at" sudo systemctl start virtax-control; done
+sudo systemctl start virtax-worker
+
+cat >env <<ENV
+export PATH="$here/bin:\$PATH" VIRTAX_API=$api VIRTAX_API_KEY=$(cat .virtax-state/api-key) CONTROLS="${controls[*]}"
+ENV
+chmod 600 env

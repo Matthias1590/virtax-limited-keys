@@ -29,14 +29,14 @@ template() {
     vx point wait "$point" >/dev/null 2>&1
     source=$(vx point get "$point" --json | jq -r '.disks[] | select(.name == "boot") | .disk')
 }
-# begin <script> [name]: a machine that runs it, made with a new key that lets it come to $most machines; sets key,
+# begin <script> [MiB of each machine]: a machine that runs it, made with a new key that lets it come to $most machines; sets key,
 # machine and VIRTAX_API_KEY, which is that key from here on.
 begin() {
     local made disk
     # Newer rules are agreed on a little after every node runs what knows them.
     for _ in $(seq 90); do
         made=$(VIRTAX_API_KEY=$operator vx key create --from-point "$point" --network "$network" --machines "$most" \
-            --cpus "$most" --memory "${most}G" --storage "$((900 + most * 20))G" --json 2>/dev/null) && break
+            --cpus "$most" --memory "$((most * ${2:-1024}))M" --storage "$((900 + most * 20))G" --json 2>/dev/null) && break
         sleep 1
     done
     key=$(jq -r .key.id <<<"$made")

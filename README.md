@@ -42,9 +42,9 @@ Copying a machine from the inside is not a new idea. [SnowFlock](https://aosaboo
 New here, as far as we could find:
 
 - **The limit is on the whole tree, and the cluster decides it.** Every machine a copy makes, at any depth, counts for all above it, in the same agreed step that makes the machine. There is no count kept beside it that could lag, and no token that says what is left.
-- **One revocation ends a tree that is still growing.** It is one change in the cluster's order, so there is nothing to race.
-- **A fork is made once, also if the service that makes it dies in the middle.** That was tried at every step of it.
-- **A copy needs nothing new inside.** No agent, no token to replace: the network says who is calling.
+- **One revocation stops a tree from growing.** It is one change in the cluster's order, so there is nothing to race, and what is there can then be ended in peace.
+- **A fork is made once, also if the service that makes it dies in the middle.** That was tried at 11 chosen places in it, and at random ones.
+- **No secret is copied, and none has to be replaced.** What is inside the machine is one small program that asks. The network says who is asking.
 
 ## See it
 

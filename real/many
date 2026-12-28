@@ -10,11 +10,44 @@ template docker.io/library/busybox:1.37 128M "$programs/fork-try" "$programs/que
 echo "== ${MANY:=33} machines from one"
 most=$MANY
 begin "exec /bin/fork-try $most 3"
+"$programs/forktop" --record >tree &
+top=$!
 until_said 'fork-try: ' 400
+kill $top
+echo "-- the tree"
+cat tree
 free -m
 said
 said | grep -q 'fork-try: held'
 
+
+echo "== what the video shows"
+away
+template docker.io/library/busybox:1.37 128M "$programs/mfork" "$(dirname "$0")/../fork/show.sh"
+most=32
+now() { echo "$(($(date +%s%N) / 1000000))"; }
+begin 'sleep 3; exec /bin/show.sh'
+echo "from $(now)" >tree
+"$programs/forktop" --record >>tree &
+top=$!
+{ vx machine logs --follow "$machine" 2>&1 || true; } | while IFS= read -r line; do echo "$(now) $line"; done >terminal &
+until_said 'that was it' 240
+kill $top
+echo "-- the terminal"
+cat terminal
+echo "-- the tree"
+cat tree
+
+echo "== a larger machine that is busy"
+away
+template docker.io/library/busybox:1.37 1G "$programs/fork-try"
+most=4
+begin "exec /bin/fork-try $most 5 uses 600"
+until_said 'fork-try: ' 200
+said
+said | grep -q 'fork-try: held'
+away
+template docker.io/library/busybox:1.37 128M "$programs/queens"
 
 echo "== a tree as deep as the board"
 most=60

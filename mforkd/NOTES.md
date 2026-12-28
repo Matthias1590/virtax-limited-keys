@@ -1,6 +1,10 @@
 # Notes on mfork
 
 - If a limit lets in only some of the copies asked for, those are made, and the original reads `-` in place of each other one. One call makes at most 64 copies.
+- A machine is one user here: any program in it may fork it, and end the copies it made. What is to be kept apart belongs in another machine.
+- The proof is built with the feature `dies`, which lets a machine make `mforkd` end at a chosen place. A plain build doesn't have it.
+- Limited keys are a new version of the cluster's rules, 14 here. A version of virtax with other rules 14 can't take over such a cluster.
+- Who a machine belongs to and what a key uses are counted anew from the cluster's state at each change that a limited key asks for. That is quick for hundreds of keys and has not been measured for many thousands.
 - At most 256 keys can be under one limited key, so a tree has at most 256 machines under any one of them.
 - Random numbers: the kernel of a copy seeds itself anew, so `/dev/urandom` and `getrandom` differ in each. State a program made from them before the fork is in all copies. A hook in `/etc/mfork/copy.d` can renew it, but the copy's other processes run beside the hook: a server that must not repeat a number even in that moment is paused in `before.d` (`kill -STOP`), let go on in `original.d`, and restarted or reseeded in `copy.d`.
 - Connections: only TCP connections are ended, and only those of processes the caller may look into, which is all of them for root. The other end isn't told by the copy, as it still talks with the original.

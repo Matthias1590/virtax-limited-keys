@@ -20,6 +20,8 @@ mod family;
 use std::collections::HashMap;
 use std::convert::Infallible;
 use std::net::{IpAddr, SocketAddr};
+use std::os::unix::process::CommandExt;
+use std::process::Command;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -385,8 +387,38 @@ fn flag(name: &str) -> Option<String> {
     std::env::args().find_map(|argument| Some(argument.strip_prefix(name)?.to_owned()))
 }
 
+/// The word that makes this the process that serves.
+const SERVES: &str = "--serves";
+/// A serving process that lasted this long is followed at once by the next.
+const STEADY: Duration = Duration::from_secs(1);
+
+/// Runs the serving process, and the next whenever one ends: the worker
+/// starts a service that ends again only after up to half a minute, and a
+/// machine that is waiting for its copies need not wait for that.
+fn main() -> anyhow::Result<()> {
+    if std::env::args().any(|word| word == SERVES) {
+        return serve();
+    }
+    loop {
+        let began = Instant::now();
+        let mut serving = Command::new(std::env::current_exe()?);
+        serving.args(std::env::args().skip(1)).arg(SERVES);
+        // SAFETY: a single system call, between fork and exec. The port is
+        // then free for whoever the worker starts after this one.
+        unsafe {
+            serving.pre_exec(|| {
+                nix::sys::prctl::set_pdeathsig(nix::sys::signal::Signal::SIGKILL)
+                    .map_err(std::io::Error::from)
+            });
+        }
+        let ended = serving.status()?;
+        eprintln!("mforkd is started again: {ended}");
+        std::thread::sleep(STEADY.saturating_sub(began.elapsed()));
+    }
+}
+
 #[tokio::main]
-async fn main() -> anyhow::Result<()> {
+async fn serve() -> anyhow::Result<()> {
     let listen: IpAddr = flag("--listen=").context("no --listen=")?.parse()?;
     let worker = flag("--worker=").context("no --worker=")?;
     let api: Api = std::env::var("VIRTAX_API")

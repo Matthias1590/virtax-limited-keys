@@ -3,7 +3,8 @@
 //!
 //!     fork-try <most> [rounds]
 //!
-//! With the word `dies` after those, mforkd ends in the middle of it too.
+//! With the word `dies` after those, mforkd ends in the middle of it too. With
+//! `uses <MiB>` it is a machine with that much in memory, and only that.
 //! It ends with "fork-try: held", or with what did not hold.
 
 use std::collections::HashSet;
@@ -13,6 +14,8 @@ use std::net::TcpStream;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::exit;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use virtax_fork::copied::HOOKS;
@@ -198,7 +201,7 @@ fn a_bomb_is_ended(most: usize) -> Tried {
     let began = Instant::now();
     kill(&bomb)?;
     println!(
-        "ok: a fork bomb came to the {each} machines it was given and no more, and was ended whole in {} ms",
+        "ok: a fork bomb, {bomb}, came to the {each} machines it was given and no more, and was ended whole in {} ms",
         began.elapsed().as_millis()
     );
     all_there_may_be(most, "after the bomb")
@@ -225,8 +228,70 @@ fn mforkd_dies(copies: usize) -> Tried {
     Ok(())
 }
 
+/// A machine with `mib` of its memory in use, of which one thread writes all
+/// the time: what is written before the call is in every copy as it was, and
+/// the original stands still no longer than it tells.
+fn a_busy_one(copies: usize, mib: usize) -> Tried {
+    const PAGE: usize = 4096 / 8;
+    // Numbers that no page shares with another, so that none can be left out.
+    let mut state = 1_u64;
+    let mut next = || {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        state
+    };
+    let kept: Vec<u64> = (0..mib * 256 * PAGE).map(|_| next()).collect();
+    let sum = |of: &[u64]| of.iter().fold(0_u64, |sum, one| sum.rotate_left(1) ^ one);
+    let was = sum(&kept);
+    let gap = Arc::new(AtomicU64::new(0));
+    let longest = Arc::clone(&gap);
+    std::thread::spawn(move || {
+        let mut written = vec![0_u64; 64 * 256 * PAGE];
+        let mut last = Instant::now();
+        for at in (0..written.len()).step_by(PAGE).cycle() {
+            written[at] += 1;
+            let took = u64::try_from(last.elapsed().as_micros()).unwrap_or(u64::MAX);
+            longest.fetch_max(took, Ordering::Relaxed);
+            last = Instant::now();
+            std::thread::sleep(Duration::from_micros(50));
+        }
+    });
+    std::thread::sleep(Duration::from_secs(2));
+    let quiet = gap.swap(0, Ordering::Relaxed);
+    let began = Instant::now();
+    let made = match fork(copies)? {
+        Fork::Copy(_) => {
+            say(&format!("{}", sum(&kept) == was))?;
+            match end_copy(0)? {}
+        }
+        Fork::Original(made) => made.into_iter().flatten().collect::<Vec<_>>(),
+    };
+    let took = began.elapsed().as_millis();
+    ensure!(made.len() == copies, "{} of {copies} copies", made.len());
+    let still = gap.swap(0, Ordering::Relaxed);
+    for machine in &made {
+        let exit = wait(machine)?;
+        ensure!(exit.said.as_deref() == Some("true"), "{machine}: {exit:?}");
+    }
+    println!(
+        "ok: a machine that uses {mib} MiB and writes all the time: {copies} copies in {took} ms, in which it stood still for {} ms at the longest ({} before); every copy had all of it after {} ms",
+        still / 1000,
+        quiet / 1000,
+        began.elapsed().as_millis()
+    );
+    Ok(())
+}
+
 fn tried(most: usize, rounds: usize) -> Tried {
     println!("this is {}", me()?);
+    let mut words = std::env::args().skip_while(|word| word != "uses");
+    if let Some(mib) = words.nth(1) {
+        for _ in 0..rounds {
+            a_busy_one(most - 1, mib.parse()?)?;
+        }
+        return Ok(());
+    }
     for round in 1..=rounds {
         copies_go_on(most - 1, round)?;
     }
