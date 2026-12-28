@@ -720,6 +720,9 @@ impl Bench {
         let own_alone: BTreeSet<String> = [
             "access.Access/Me",
             "cluster.Cluster/Version",
+            // By a machine, a worker or a disk that is not its own: none.
+            "machine.Machine/List",
+            "point.Point/List",
         ]
         .map(|name| format!("/virtax.control.{name}"))
         .into();
@@ -771,6 +774,20 @@ impl Bench {
         };
         answers += &format!("{:?}", points.clone().get(asked).await?);
         answers += &format!("{:?}", points.clone().list(point::ListRequest::default()).await?);
+        for of in [&self.theirs.machine, &others.machine] {
+            let asked = point::ListRequest {
+                of: Some(of.clone()),
+                ..Default::default()
+            };
+            let of = points.clone().list(asked).await?.into_inner().points;
+            ensure!(of.is_empty(), "a point is told of another's machine: {of:?}");
+        }
+        let asked = machine::ListRequest {
+            on: Some(String::from("worker-0")),
+            ..Default::default()
+        };
+        let on = services.machine.clone().list(asked).await?.into_inner();
+        ensure!(on.machines.is_empty(), "a worker is told: {on:?}");
         let mut access = services.access.clone();
         answers += &format!("{:?}", access.me(access::MeRequest {}).await?);
         answers += &format!("{:?}", access.list_keys(access::ListKeysRequest::default()).await?);

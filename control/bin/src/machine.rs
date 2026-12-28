@@ -646,7 +646,9 @@ impl Service for Api {
         let reached = crate::limited::Reached::of(&state);
         let machines = listed(&state, &request)
             .into_iter()
-            .filter(|machine| reached.machine(&machine.id));
+            .filter(|machine| reached.machine(&machine.id))
+            // Which worker a machine is on is not told to a limited key.
+            .filter(|_| request.on.is_none() || crate::limited::key().is_none());
         Ok(Response::new(ListAnswer {
             machines: machines.map(Answered::answered).collect(),
         }))

@@ -84,6 +84,8 @@ jobs:
         with: { persist-credentials: false }
       - run: gh run download "$( [ "$GITHUB_REF" = refs/heads/run/again ] && cat real/built-by || echo "$GITHUB_RUN_ID" )" -n ours -D ours
         env: { GH_TOKEN: "${{ github.token }}" }
+      - if: github.ref == 'refs/heads/run/again'
+        run: cargo build --locked -p virtax-real && cp target/debug/limited-key-proof ours/
       - run: chmod +x ours/* && real/up ours
       - name: Prove
         run: |
