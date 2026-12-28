@@ -23,7 +23,7 @@ done
 said
 said | grep -q 'fork-try: held'
 echo "machines seen on each worker:"
-sort -u seen | awk -v me="$machine" -v t="$template" '$1 != me && $1 != t { n[$2]++ } END { for (on in n) print on, n[on]; exit length(n) < 2 }'
+sort -u seen | awk -v me="$machine" -v t="$template" '$1 != me && $1 != t && $2 != "?" { n[$2]++ } END { for (on in n) print on, n[on]; exit length(n) < 2 }'
 away
 
 echo "== a copy that moves"
@@ -47,7 +47,12 @@ export VIRTAX_API_KEY=$operator
 running "$copy"
 was=$(where | grep "$copy")
 vx machine move "$copy"
-now=$(where | grep "$copy")
+now=$was
+for _ in $(seq 120); do
+    now=$(where | grep "$copy")
+    [ "$was" = "$now" ] || break
+    sleep 0.5
+done
 echo "was $was, now $now"
 [ "$was" != "$now" ]
 vx machine exec "$copy" -- touch /moved

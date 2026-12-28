@@ -78,7 +78,7 @@ until_said 'fork-try: ' 180
 said
 said | grep -q 'fork-try: held'
 operator=$all
-begin '/bin/mfork 1; echo "it ended with $?"'
+begin '/bin/mfork 1; echo "it ended with $?"; sleep 100'
 until_said 'it ended with' 90
 said
 said | grep -q 'it ended with 1'

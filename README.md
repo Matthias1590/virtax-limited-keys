@@ -29,7 +29,7 @@ for copy in "$@"; do mfork wait "$copy"; done
 
 - A fork bomb of machines comes to exactly the number it was given. At its limit it is refused before anything is captured, so it doesn't keep the host busy with captures either.
 - `mfork kill` first revokes one key. From that change on nothing in the whole subtree can make another machine, whatever it had already asked for, so what is there can be counted and removed. Forking faster doesn't help. Machines that exist go on running until they are stopped, which is what `kill` does next.
-- `mforkd` holds the operator's key of the cluster, and never acts with it in its own name. It says which machine a call is for, and the control node answers as if the call were made with that machine's key ([`gate.rs`](control/bin/src/gate.rs)).
+- `mforkd` holds a key of the cluster, the operator's or a limited one, and never acts with it in its own name. It says which machine a call is for, and the control node answers as if the call were made with that machine's key ([`gate.rs`](control/bin/src/gate.rs)).
 
 Virtax had no keys with limits: a key could do all its person could. [LIMITED_KEYS.md](LIMITED_KEYS.md) is about them; they are of use without `mfork` too.
 
@@ -69,15 +69,19 @@ On real virtual machines, on GitHub runners with 2 processors and 8 GB of memory
 
 | What | What came of it |
 |---|---|
-| 4 copies of one machine, 10 rounds | made in 114 to 176 ms. Each had a number that was only in memory and a file that was only on the disk, as they were at the call, and told how it ended |
-| 32 copies of one machine, 3 rounds | made in 248 to 260 ms after a first in 288 ms, the same checks |
+| 4 copies of one machine, 10 rounds | made in 114 to 395 ms in two runs. Each had a number that was only in memory and a file that was only on the disk, as they were at the call, and told how it ended |
+| 32 copies of one machine, 3 rounds | made in 213 to 518 ms in four runs, the same checks |
+| A connection open to the outside while 32 copies are made | the original gets its answer over it. Each copy is told within 15 and 67 ms that it has none, and connects again |
+| 16 bytes from `/dev/urandom` in each of the 32, drawn by a hook before the call returns | all different |
 | `mforkd` ends itself at each of 11 places, from before the capture to before the last removal, once each | every call still made its 4 copies, each once, all from the call's moment; nothing was left behind |
 | `mforkd` killed 12 times at random moments | the same |
-| A copy that does nothing but fork, given 3 machines | came to 3, left room for exactly one beside it, and was ended whole in 251 ms |
-| The same with room for 31 machines | came to 31, left room for exactly one beside it, and was ended whole in 2.7 s |
+| A copy that does nothing but fork, given 3 machines | came to 3, left room for exactly one beside it, and was ended whole in 205 to 308 ms |
+| The same with room for 31 machines | came to 31, left room for exactly one beside it, and was ended whole in 1.1 to 3.1 s |
+| Two workers, each a virtual machine with a kernel of its own: the same rounds, connections, limits and bomb | all held. The cluster spread the copies evenly, 18 on each worker, and `wait`, the limit and `kill` made no difference between them |
 | One more than the most | refused, each time |
+| `mforkd` with a limited key in place of the operator's | the same, and for a machine not made under that key it can do nothing |
 | The key of a running fork bomb revoked | no machine was made after that |
-| 5 queens, a machine for every choice, up to 5 deep | 10 ways, 50 machines in all, 44 of them at once, 31 s with the start |
+| 5 queens, a machine for every choice, up to 5 deep | 10 ways, 52 machines in all, 46 of them at once, 27 s with the start |
 
 After each run with 4 copies the cluster was looked through: it held the one machine, its disk and what they were made from, and nothing else.
 
@@ -87,6 +91,7 @@ Virtax waits up to half a minute before it starts a service again that keeps end
 - **Make things anew in every copy.** Programs in `/etc/mfork/before.d`, `original.d` and `copy.d` run before a fork and after it on either side, before `mfork` returns there; those of a copy are told its number. This is the place to give a program new random numbers, a new node name or a new connection pool. The kernel's own random numbers are new in each copy without it. A program that keeps random state in its own memory (an OpenSSL inside a server, say) has it twice until it seeds again, as after fork(2), so pause it before the fork and reseed or restart it in the copy if it makes keys.
 - **Connections to the outside** stay with the original. In a copy they are ended at once, without a word to the other end, so that programs see it and connect again instead of waiting for minutes. Connections inside the machine go on.
 - **Hold a branch to less.** `mfork 3 5` gives each of the three copies room for 5 machines, itself and all below it. A key's storage limit does the same for disks, and keeps a tree of machines from filling the pool.
+- **Hold `mforkd` itself to less.** Give it a limited key in place of the operator's, and it can act only for machines made under that key. What someone who breaks into it can do then has the same hard limit.
 - **Keep copies apart.** Machines on a network reach each other, so give a key a network of its own.
 
 [NOTES.md](mforkd/NOTES.md) has the finer print: sizes, labels, what virtax keeps of old disks.
@@ -94,4 +99,3 @@ Virtax waits up to half a minute before it starts a service again that keeps end
 ## Next
 
 - Sockets that go on in the copy through a proxy on the host, for clients that can't connect again.
-- `mforkd` with a key that can do nothing but act for machines, in place of the operator's.
