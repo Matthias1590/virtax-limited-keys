@@ -54,7 +54,21 @@ From Rust: `virtax_fork::{fork, wait, kill, say}` ([`fork/src/lib.rs`](fork/src/
 
 ## Proof
 
-@@PROOF@@
+On real virtual machines, on GitHub runners with 2 processors and 8 GB of memory, on 28 December 2026. [`fork-try.rs`](fork/src/bin/fork-try.rs) runs in the machine and forks it; the run is in [`real.yml`](.github/workflows/real.yml).
+
+| What | What came of it |
+|---|---|
+| 4 copies of one machine, 10 rounds | made in 114 to 176 ms. Each had a number that was only in memory and a file that was only on the disk, as they were at the call, and told how it ended |
+| 32 copies of one machine, 3 rounds | made in 388 to 449 ms, the same checks |
+| `forkd` ends itself at each of 11 places, from before the capture to before the last removal, once each | every call still made its 4 copies, each once, all from the call's moment; nothing was left behind |
+| `forkd` killed 12 times at random moments | the same |
+| A copy that does nothing but fork, given 3 machines | came to 3, left room for exactly one beside it, and was ended whole in 251 ms |
+| One more than the most | refused, each time |
+| The key of a running fork bomb revoked | no machine was made after that |
+@@MANY@@
+After each of these the cluster held one machine, its disk and what they were made from, and nothing else.
+
+Virtax waits up to half a minute before it starts a service again that keeps ending, and a call that this falls into takes that much longer. One run landed on another kind of runner whose kernel refused to go on with virtual processors ("entry failed on cpu 0"); all machines there ended, and nothing can be said from it.
 
 ## What it doesn't do
 

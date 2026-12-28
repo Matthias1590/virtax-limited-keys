@@ -102,7 +102,8 @@ fn a_bomb_is_ended(most: usize) -> Tried {
         },
         Fork::Original(made) => made.into_iter().flatten().next().ok_or("no copy")?,
     };
-    std::thread::sleep(Duration::from_secs(4));
+    // Long enough to come to all it may, with some more tries.
+    std::thread::sleep(Duration::from_secs(4.max(each as u64)));
     match fork(2)? {
         Fork::Copy(_) => exit(0),
         Fork::Original(made) => {
