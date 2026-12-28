@@ -19,13 +19,14 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     env:
-      PROGRAMS: https://github.com/Matthias1590/virtax-limited-keys/releases/download/mfork-1
+      GH_TOKEN: ${{ github.token }}
       N: ${{ inputs.queens }}
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
       - run: |
-          mkdir ours && curl -fsSL "$PROGRAMS/ours.tar.gz" | tar -xz -C ours
+          gh release download mfork-1 -R Matthias1590/virtax-limited-keys -p ours.tar.gz
+          mkdir ours && tar -xzf ours.tar.gz -C ours
           (cd ours && sha256sum --check --strict ../real/ours.sums)
       - run: MFORKD=ours/mforkd real/up ours
         env: { POOL: 24GiB }
