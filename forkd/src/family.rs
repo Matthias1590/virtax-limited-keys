@@ -67,13 +67,15 @@ pub fn over(machine: &Placed) -> bool {
     machine.phase() == model::Phase::Stopped && machine.wanted() == model::Phase::Stopped
 }
 
-/// A place where forkd may end at any time, as anywhere. In a build with the
-/// feature `dies` it ends there when the file `/dies-at` names the place, once.
-pub fn step(name: &str) {
+/// The place where forkd is to end next, in a build with the feature `dies`.
+#[cfg(feature = "dies")]
+pub static DIES_AT: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+/// A place where forkd may end, as it may anywhere. With the feature `dies` it
+/// does, when it was told to.
+fn step(name: &str) {
     #[cfg(feature = "dies")]
-    if std::fs::read_to_string("/dies-at").is_ok_and(|at| at.trim() == name)
-        && std::fs::remove_file("/dies-at").is_ok()
-    {
+    if DIES_AT.lock().is_ok_and(|at| *at == name) {
         println!("forkd dies at {name}");
         std::process::abort();
     }
@@ -166,15 +168,17 @@ async fn gone<F: Future<Output = Result<(), Status>>>(
     }
 }
 
-/// Whether what was asked may have been done all the same.
-fn in_doubt(status: &Status) -> bool {
-    !matches!(
+/// Whether what was asked may have been done all the same, and is worth
+/// asking again: nobody refused it.
+pub fn in_doubt(status: &Status) -> bool {
+    matches!(
         status.code(),
-        Code::NotFound
-            | Code::PermissionDenied
-            | Code::FailedPrecondition
-            | Code::ResourceExhausted
-            | Code::InvalidArgument
+        Code::Unavailable
+            | Code::DeadlineExceeded
+            | Code::Cancelled
+            | Code::Aborted
+            | Code::Unknown
+            | Code::Internal
     )
 }
 

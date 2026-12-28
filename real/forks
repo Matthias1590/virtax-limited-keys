@@ -44,17 +44,11 @@ said | grep -q 'fork-try: held'
 alone
 
 echo "== forkd ends at every place where it may leave something half done"
-begin "exec /bin/fork-try $most ${ROUNDS_OF_STEPS:-60}"
-for place in capture captured key disk machine made done used revoked stopped emptied; do
-    for _ in $(seq 100); do forkd=$(pgrep -x forkd) && break; sleep 0.1; done
-    sudo tee "/proc/$forkd/root/dies-at" >/dev/null <<<"$place"
-    for _ in $(seq 200); do sudo kill -0 "$forkd" 2>/dev/null || break; sleep 0.1; done
-    if sudo kill -0 "$forkd" 2>/dev/null; then echo "forkd did not come to \"$place\""; said; exit 1; fi
-    echo "it ended at \"$place\""
-done
+begin "exec /bin/fork-try $most 1 dies"
 until_said 'fork-try: ' 240
 said
 said | grep -q 'fork-try: held'
+[ "$(sudo grep -c '^forkd dies at' /var/lib/virtax/services/host/forkd/log)" = 11 ]
 alone
 
 echo "== the key of a fork bomb is revoked"

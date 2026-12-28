@@ -64,8 +64,10 @@ enum Came {
 struct Asking {
     /// By the name the machine gave each.
     begun: HashMap<String, Came>,
-    /// Set once there is nothing left over from a forkd before this one.
-    put_away: Arc<tokio::sync::OnceCell<()>>,
+    /// Held while it is copied: its calls are taken one after another. Whether
+    /// the last left nothing half made, as one that an earlier forkd did not
+    /// come to the end of may have.
+    clean: Arc<tokio::sync::Mutex<bool>>,
 }
 
 struct Forkd {
@@ -78,7 +80,7 @@ struct Forkd {
 
 fn refusal(status: &Status) -> Said {
     let code = match status.code() {
-        Code::Unavailable | Code::DeadlineExceeded => StatusCode::SERVICE_UNAVAILABLE,
+        _ if family::in_doubt(status) => StatusCode::SERVICE_UNAVAILABLE,
         Code::NotFound => StatusCode::NOT_FOUND,
         _ => StatusCode::CONFLICT,
     };
@@ -138,7 +140,13 @@ impl Forkd {
     async fn caller(&self, from: IpAddr) -> Result<Placed, Status> {
         let address = from.to_canonical().to_string();
         let mut worker = self.worker.clone();
-        match worker.who_is(WhoIsRequest { address }).await {
+        // By itself, so that it is not called off with a caller that is
+        // copied while it asks: the worker hangs up on who calls off many.
+        let asked = tokio::spawn(async move { worker.who_is(WhoIsRequest { address }).await });
+        let told = asked
+            .await
+            .unwrap_or_else(|error| Err(Status::internal(error.to_string())));
+        match told {
             Ok(placed) => Ok(placed.into_inner()),
             // A copy may be heard before the worker has read where it is.
             Err(status) if status.code() == Code::NotFound => {
@@ -206,9 +214,9 @@ impl Forkd {
         (StatusCode::ACCEPTED, String::new())
     }
 
-    fn put_away(&self, machine: &str) -> Arc<tokio::sync::OnceCell<()>> {
+    fn clean(&self, machine: &str) -> Arc<tokio::sync::Mutex<bool>> {
         let mut asking = self.asking();
-        Arc::clone(&asking.entry(machine.to_owned()).or_default().put_away)
+        Arc::clone(&asking.entry(machine.to_owned()).or_default().clean)
     }
 
     async fn fork(
@@ -218,9 +226,23 @@ impl Forkd {
         wanted: Wanted,
     ) -> Result<Copies, Status> {
         let api = self.as_if(of)?;
-        self.put_away(&of.id)
-            .get_or_try_init(|| api.put_away(&of.id))
-            .await?;
+        let clean = self.clean(&of.id);
+        let mut clean = clean.lock().await;
+        if !*clean {
+            api.put_away(&of.id).await?;
+        }
+        *clean = false;
+        let came = Self::made_or_make(&api, of, call, wanted).await;
+        *clean = !came.as_ref().is_err_and(family::in_doubt);
+        came
+    }
+
+    async fn made_or_make(
+        api: &Family,
+        of: &Placed,
+        call: &str,
+        wanted: Wanted,
+    ) -> Result<Copies, Status> {
         // Made already, all or some of them, and the machine didn't hear of
         // it.
         let made = api.made(&of.id, call).await?;
@@ -347,6 +369,12 @@ impl Forkd {
                         (StatusCode::BAD_REQUEST, String::from(why))
                     }
                 }
+            }
+            #[cfg(feature = "dies")]
+            (&Method::POST, "/dies") => {
+                let mut at = family::DIES_AT.lock().unwrap_or_else(PoisonError::into_inner);
+                *at = given("at").unwrap_or_default();
+                (StatusCode::OK, String::new())
             }
             _ => (StatusCode::NOT_FOUND, String::from("forkd has no such call")),
         }

@@ -3,12 +3,13 @@
 //!
 //!     fork-try <most> [rounds]
 //!
+//! With the word `dies` after those, forkd ends in the middle of it too.
 //! It ends with "fork-try: held", or with what did not hold.
 
 use std::process::exit;
 use std::time::{Duration, Instant};
 
-use virtax_fork::{Error, Fork, exit as end_copy, fork, fork_within, kill, me, say, wait};
+use virtax_fork::{FORKD, Error, Fork, exit as end_copy, fork, fork_within, kill, me, say, wait};
 
 type Tried = Result<(), Box<dyn std::error::Error>>;
 
@@ -123,10 +124,34 @@ fn a_bomb_is_ended(most: usize) -> Tried {
     all_there_may_be(most, "after the bomb")
 }
 
+/// Where a forkd built with the feature `dies` ends when it is told to: all
+/// the places where it may leave something half done.
+const PLACES: [&str; 11] = [
+    "capture", "captured", "key", "disk", "machine", "made", "done", "used", "revoked", "stopped",
+    "emptied",
+];
+
+/// The same with a forkd that ends at each of those places, once.
+fn forkd_dies(copies: usize) -> Tried {
+    for (round, place) in PLACES.into_iter().enumerate() {
+        let told = std::process::Command::new("wget")
+            .args(["-q", "-O", "/dev/null", "--post-data=", "-T", "5"])
+            .arg(format!("http://{FORKD}/dies?at={place}"))
+            .status()?;
+        ensure!(told.success(), "forkd is not built to end at \"{place}\"");
+        println!("forkd is to end at \"{place}\"");
+        copies_go_on(copies, round + 1)?;
+    }
+    Ok(())
+}
+
 fn tried(most: usize, rounds: usize) -> Tried {
     println!("this is {}", me()?);
     for round in 1..=rounds {
         copies_go_on(most - 1, round)?;
+    }
+    if std::env::args().any(|word| word == "dies") {
+        forkd_dies(most - 1)?;
     }
     all_there_may_be(most, "after those")?;
     a_bomb_is_ended(most)
