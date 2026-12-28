@@ -112,7 +112,7 @@ jobs:
           RUSTFLAGS="-C target-feature=+crt-static" cargo build --locked --target x86_64-unknown-linux-gnu -p virtax-fork
           cp target/debug/{limited-key-proof,mforkd,forktop} target/x86_64-unknown-linux-gnu/debug/{fork-try,mfork,queens} ours/
       - run: chmod +x ours/* && MFORKD=ours/mforkd real/up${{ matrix.what == 'three' && '-three' || '' }} ours
-        env: { POOL: "${{ matrix.what == 'many' && '24GiB' || '12GiB' }}" }
+        env: { POOL: "${{ (matrix.what == 'many' || matrix.what == 'forks') && '24GiB' || '12GiB' }}" }
       - if: matrix.what != 'keys'
         run: real/${{ matrix.what }} ours
       - if: matrix.what == 'keys'

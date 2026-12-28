@@ -5,9 +5,17 @@ set -euo pipefail
 . "${REAL_DIR:-$HOME/virtax-real}/env"
 programs=$1
 . "$(dirname "$0")/machines.sh"
+# The nodes were just started anew: a leader that stays one for 10 seconds.
+stays=0
+leads() { VIRTAX_API_KEY=$operator timeout 2 vx cluster leader --json 2>/dev/null | head -1 | grep -o 'ctl-[0-2]' | head -1; }
+for _ in $(seq 120); do
+    if [ -n "$(leads || true)" ]; then stays=$((stays + 1)); else stays=0; fi
+    [ $stays -lt 10 ] || break
+    sleep 1
+done
+[ $stays -ge 10 ]
 vx node list
 template docker.io/library/busybox:1.37 128M "$programs/fork-try"
-leads() { VIRTAX_API_KEY=$operator timeout 2 vx cluster leader --json 2>/dev/null | head -1 | grep -o 'ctl-[0-2]' | head -1; }
 VIRTAX_API_KEY=$operator timeout 5 vx cluster leader --json | head -3 || true
 
 most=5

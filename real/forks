@@ -31,19 +31,25 @@ said | grep -q 'fork-try: held'
 alone
 
 echo "== mforkd is killed ${KILLS:=200} times at random moments, whatever it does"
-begin "exec /bin/fork-try $most ${KILLED_ROUNDS:-60}"
-killed=0
+killed=0 machines=0
+# A machine anew for every 20 rounds: what a fork froze of the disk is kept as long as its machine is.
 while [ $killed -lt "$KILLS" ]; do
-    sleep "$((RANDOM % 2)).$((RANDOM % 10))"
-    # The one that serves; now and then the one that starts it anew too, which the worker then does.
-    if [ $((killed % 70)) = 69 ]; then sudo pkill -9 -x mforkd; else sudo pkill -9 -f '[-]-serves$'; fi && killed=$((killed + 1)) || true
-    if [ $((killed % 10)) = 0 ] && said | grep -q 'fork-try: '; then break; fi
+    away
+    template docker.io/library/busybox:1.37 128M "$programs/fork-try" "$programs/mfork"
+    begin "exec /bin/fork-try $most ${KILLED_ROUNDS:-20}"
+    machines=$((machines + 1))
+    until said | grep -q 'fork-try: '; do
+        [ $killed -lt "$KILLS" ] || break
+        sleep "$((RANDOM % 2)).$((RANDOM % 10))"
+        # The one that serves; now and then the one that starts it anew too, which the worker then does.
+        if [ $((killed % 70)) = 69 ]; then sudo pkill -9 -x mforkd; else sudo pkill -9 -f '[-]-serves$'; fi && killed=$((killed + 1)) || true
+    done
+    until_said 'fork-try: ' 240
+    said
+    said | grep -q 'fork-try: held'
+    alone
+    echo "killed $killed times so far, over $machines machines"
 done
-until_said 'fork-try: ' 240
-said
-echo "killed $killed times"
-said | grep -q 'fork-try: held'
-alone
 
 echo "== mforkd ends at every place where it may leave something half done"
 begin "exec /bin/fork-try $most 1 dies"

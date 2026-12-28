@@ -85,7 +85,8 @@ On real virtual machines, on GitHub runners with 2 processors and 8 GB of memory
 
 After each run with 4 copies the cluster was looked through: it held the one machine, its disk and what they were made from, and nothing else.
 
-Virtax waits up to half a minute before it starts a service again that keeps ending, and a call that this falls into takes that much longer. 
+If `mforkd` ends, it is started again within about a second, and a call that this falls into takes that much longer.
+
 ## Options
 
 - **Make things anew in every copy.** Programs in `/etc/mfork/before.d`, `original.d` and `copy.d` run before a fork and after it on either side, before `mfork` returns there; those of a copy are told its number. This is the place to give a program new random numbers, a new node name or a new connection pool. The kernel's own random numbers are new in each copy without it. A program that keeps random state in its own memory (an OpenSSL inside a server, say) has it twice until it seeds again, as after fork(2), so pause it before the fork and reseed or restart it in the copy if it makes keys.
