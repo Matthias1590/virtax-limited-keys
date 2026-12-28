@@ -5789,6 +5789,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "virtax-fork"
+version = "0.0.0"
+
+[[package]]
+name = "virtax-forkd"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "tokio",
+ "tonic",
+ "virtax-client",
+ "virtax-cluster-proto",
+ "virtax-control-api",
+ "virtax-machine",
+ "virtax-program",
+]
+
+[[package]]
 name = "virtax-guest-module"
 version = "0.0.0"
 

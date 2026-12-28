@@ -736,6 +736,59 @@ impl Bench {
         let after = theirs(operator, &machines, &own_ids).await?;
         ensure!(before == after, "changed: {before:#?}\n{after:#?}");
 
+        // The same requests work for a key that has the machine: what was
+        // refused above was refused for whose it is.
+        let id = &others.machine;
+        b.exec(id, "mkdir -p /own && echo b > /own/file").await?;
+        let mut files = b.services.fs.clone();
+        let path = || b"/own/file".to_vec();
+        files
+            .stat(fs::StatRequest {
+                machine: id.clone(),
+                path: path(),
+                user: None,
+            })
+            .await
+            .context("stat of its own")?;
+        files
+            .rename(fs::RenameRequest {
+                machine: id.clone(),
+                from: path(),
+                to: b"/own/other".to_vec(),
+                ..Default::default()
+            })
+            .await
+            .context("rename of its own")?;
+        files
+            .mkdir(fs::MkdirRequest {
+                machine: id.clone(),
+                path: b"/own/more".to_vec(),
+                ..Default::default()
+            })
+            .await
+            .context("mkdir of its own")?;
+        ensure!(
+            b.exec(id, "ls /own | sort | xargs").await? == "more other",
+            "its own files are not as it left them"
+        );
+        let extra = b.copy(&others.disk).await?;
+        let mut own_machines = b.services.machine.clone();
+        own_machines
+            .plug(machine::PlugRequest {
+                machine: id.clone(),
+                device: block(&extra),
+            })
+            .await
+            .context("plug of its own")?;
+        own_machines
+            .unplug(machine::UnplugRequest {
+                machine: id.clone(),
+                name: String::from("data"),
+            })
+            .await
+            .context("unplug of its own")?;
+        b.disk_removed(&extra).await?;
+
         // 3. What it lists is its own.
         let listed = a
             .services
@@ -919,7 +972,7 @@ impl Bench {
             .revoke_key(access::RevokeKeyRequest { key: b.id.clone() })
             .await?;
         println!(
-            "round {round}: {calls} calls with others' ids all refused, {} methods closed by name; 1 of 6 at once let in; a running command cut {} ms after its key was revoked; a machine forked and answering in {} ms; {} s in all",
+            "round {round}: {calls} calls with others' ids told and changed nothing of theirs, {} methods closed by name; the same calls work on its own; 1 of 6 at once let in; a running command cut {} ms after its key was revoked; a machine forked and answering in {} ms; {} s in all",
             closed.len(),
             cut.as_millis(),
             forked.as_millis(),

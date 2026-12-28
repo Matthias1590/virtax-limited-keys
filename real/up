@@ -4,6 +4,7 @@
 set -euo pipefail
 
 ours=${1:+$(realpath "$1")}
+FORKD=${FORKD:+$(realpath "$FORKD")}
 version=${VIRTAX_VERSION:-0.1.25}
 from=https://storage.googleapis.com/virtax-releases
 here=${REAL_DIR:-$HOME/virtax-real}
@@ -81,6 +82,25 @@ addresses = ["$at"]
 TOML
 fi
 time bin/virtax-install up cluster.toml
+
+# With FORKD the program of that name, it is a host service of the cluster, in an image as any other. It is given
+# the key the cluster has only now, so the cluster is brought up to that in a second go.
+if [ -n "${FORKD:-}" ]; then
+    mkdir -p forkd && cp "$FORKD" forkd/forkd
+    printf 'FROM ubuntu:26.04\nCOPY forkd /bin/forkd\nENTRYPOINT ["/bin/forkd"]\n' >forkd/Dockerfile
+    sudo docker run -d --name registry --network host registry:2 >/dev/null
+    sudo docker build -q -t localhost:5000/forkd:1 forkd && sudo docker push -q localhost:5000/forkd:1
+    cat >>cluster.toml <<TOML
+
+[[cluster.host_services]]
+name = "forkd"
+at = "10.64.0.10"
+image = "localhost:5000/forkd:1"
+command = ["/bin/forkd"]
+variables = { VIRTAX_API = "$at", VIRTAX_API_KEY = "$(cat .virtax-state/api-key)" }
+TOML
+    time bin/virtax-install up cluster.toml
+fi
 
 if [ -n "$ours" ]; then
     sudo systemctl stop virtax-worker virtax-control

@@ -38,8 +38,27 @@ jobs:
       - if: failure()
         run: sudo journalctl -u 'virtax-*' --no-pager | tail -80
 
+  # forkd beside a released virtax: a machine copies itself, though held to no key's limits.
+  fork:
+    if: github.ref == 'refs/heads/run/fork'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: |
+          cargo build --locked -p virtax-forkd
+          RUSTFLAGS="-C target-feature=+crt-static" cargo build --locked --target x86_64-unknown-linux-gnu -p virtax-fork
+          strip -o fork-try target/x86_64-unknown-linux-gnu/debug/fork-try
+      - run: FORKD=target/debug/forkd real/up
+      - run: real/fork-try fork-try
+      - if: always()
+        run: |
+          sudo tail -n 80 /var/lib/virtax/*/forkd/log /var/lib/virtax/*/*/forkd/log 2>/dev/null || sudo find / -xdev -path '*forkd*' -name log 2>/dev/null
+          sudo journalctl -u 'virtax-*' --no-pager | tail -120
+
   build:
-    if: github.ref != 'refs/heads/run/released' && github.ref != 'refs/heads/run/again'
+    if: github.ref != 'refs/heads/run/released' && github.ref != 'refs/heads/run/fork' && github.ref != 'refs/heads/run/again'
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     env:
@@ -76,7 +95,7 @@ jobs:
   # On run/again: with what an earlier run built, named in real/built-by.
   prove:
     needs: build
-    if: always() && (needs.build.result == 'success' || github.ref == 'refs/heads/run/again')
+    if: always() && github.ref != 'refs/heads/run/fork' && (needs.build.result == 'success' || github.ref == 'refs/heads/run/again')
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:

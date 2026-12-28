@@ -12,7 +12,7 @@ Everything else looks as if it weren't there.
 vx key create --from-point agent-template --machines 5 --cpus 10 --memory 20GiB --storage 100GiB
 ```
 
-With that key an agent forks the template, runs commands in its forks, captures them, forks those, and hands a narrower key to an agent of its own. When you revoke the key, its open commands and tunnels end, and every key made under it goes too. Its machines stay, and are yours.
+With that key an agent forks the template, runs commands in its forks, captures them, forks those, and hands a narrower key to an agent of its own. When you revoke the key, its open commands and tunnels end as soon as the control node they go through applies the revocation, and every key made under it goes too. Its machines stay, and are yours.
 
 ## Where it is decided
 
@@ -27,6 +27,9 @@ Both sides refuse by default. A kind of change or an API method that virtax adds
 
 ## What it doesn't do
 
+- Reads and commands are judged by the state of the control node that is asked. One cut off from the others goes on serving them until it hears of the revocation. Changes can't slip through that way.
+- Machines on one network reach each other, whoever made them. Name a network of the key's own.
+- A key's own end is looked at once a second. At most 100 keys can be made under one limited key.
 - What runs inside a machine goes on after the key is revoked. Stop or remove the machine to end it.
 - Whoever can run commands in a machine can read the environment and secrets of the point it was started from. Name points that hold nothing you wouldn't give the agent.
 - A net keeps the egress rules of the point. A limited key can't change them.
@@ -39,7 +42,13 @@ Both sides refuse by default. A kind of change or an API method that virtax adds
 | Every kind of change there is, by its number on the wire | [`apply/limited/tests.rs`](cluster/src/apply/limited/tests.rs) |
 | 60 random runs of 150 changes by keys under keys: no limit passed, nothing foreign touched | same |
 | Every API method there is, by name; what is foreign answers exactly as what doesn't exist | [`control/bin/tests/limited.rs`](control/bin/tests/limited.rs) |
-| Three control nodes, the leader killed as the key is revoked | [`limited_leaders.rs`](control/bin/tests/limited_leaders.rs) |
-| All of it on a running cluster with real machines | [`real/`](real/src/main.rs) |
+| Three control nodes, the leader killed as the key is revoked, with keys made and revoked on all three meanwhile (no machines) | [`limited_leaders.rs`](control/bin/tests/limited_leaders.rs) |
+| One real host with one control node: every method with others' ids, a crowd at the limit, revocation under a running command and an open write, the control node restarted in between | [`real/`](real/src/main.rs) |
 
 The last one runs on a GitHub runner, which has KVM: [`real/up`](real/up) installs virtax there and puts these programs in place of the released ones.
+
+### What it said
+
+On 28 December 2026 all of ten rounds in a row held. In each round 1,503 calls with others' ids told and changed nothing of theirs, one of six machines asked for at once was let in where the limit left room for one, and a running command was cut 2 to 4 ms after its key was revoked. Most of the 1,503 name a method and an id and nothing more; about 160 are whole requests.
+
+Not tried on real machines: named networks, keys under keys, a key's own end, starting from a key's own point, and the limits on processors, memory and storage. The tests above cover those without machines.

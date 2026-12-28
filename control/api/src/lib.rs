@@ -49,6 +49,10 @@ pub mod proof {
     use tonic::metadata::{Ascii, MetadataMap, MetadataValue};
 
     pub const METADATA: &str = "authorization";
+    /// Names a machine the call is made for. It is then answered as if made
+    /// with the limited key that machine was made with, and so can do less
+    /// than the key it is made with, never more.
+    pub const FOR_MACHINE: &str = "virtax-for-machine";
     const SCHEME: &str = "Bearer ";
 
     #[derive(Debug, thiserror::Error)]

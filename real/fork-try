@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# real/fork-try <program>: a machine that runs the program fork-try, on the cluster real/up made, and what it says.
+set -euo pipefail
+. "${REAL_DIR:-$HOME/virtax-real}/env"
+program=$1
+
+network=$(vx network create --name forks --json | jq -r .id)
+disk=$(vx disk from-image docker.io/library/busybox:1.37 --name forks --json | jq -r .id)
+vx disk wait "$disk" >/dev/null
+machine=$(vx machine create "$disk" --name forks --memory 256M --net "eth0=$network" --command /bin/sh --json -- \
+    -c 'until [ -e /ready ]; do sleep 0.1; done; exec /fork-try' | jq -r .id)
+for _ in $(seq 100); do
+    [ "$(vx machine get "$machine" --json | jq -r .phase)" = running ] && break
+    sleep 0.2
+done
+vx machine exec "$machine" -- sh -c 'cat >/fork-try && chmod +x /fork-try && touch /ready' <"$program"
+said() { timeout 5 vx machine logs "$machine" 2>&1 || true; }
+for _ in $(seq 40); do
+    said | grep -q 'fork-try is done' && break
+    [ "$(vx machine get "$machine" --json | jq -r .phase)" = running ] || break
+    sleep 1
+done
+said
+vx machine list; vx disk list; vx point list
+said | grep -q 'fork-try is done'

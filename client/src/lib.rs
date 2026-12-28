@@ -11,7 +11,7 @@ use tonic::service::interceptor::InterceptedService;
 use tonic::transport::{Certificate, ClientTlsConfig, Endpoint};
 
 pub use name::{Api, ApiName, InvalidApi, InvalidApiName, InvalidOutsideApi, OutsideApi};
-pub use proof::{Carry, InvalidProof, Proof};
+pub use proof::{Carry, InvalidMachine, InvalidProof, Proof};
 pub use route::Route;
 pub use virtax_cluster_proto::Control;
 pub use virtax_control_api as api;
@@ -94,6 +94,13 @@ impl Services {
 
     pub fn route(&self) -> Route {
         self.route.clone()
+    }
+
+    /// The same API, each call made for `machine`: answered as if it were
+    /// made with the limited key the machine was made with.
+    pub fn for_machine(&self, proof: Proof, machine: &str) -> Result<Self, InvalidMachine> {
+        let carry = Carry::for_machine(proof, machine)?;
+        Ok(Self::over(self.route.clone(), carry))
     }
 
     pub fn waiting(&self) -> tokio::sync::watch::Receiver<Waiting> {

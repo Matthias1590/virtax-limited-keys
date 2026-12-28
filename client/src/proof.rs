@@ -34,20 +34,43 @@ impl fmt::Debug for Proof {
 }
 
 #[derive(Clone, Debug)]
-pub struct Carry(Option<Proof>);
+pub struct Carry {
+    proof: Option<Proof>,
+    /// The machine the calls are made for, if they are for one.
+    machine: Option<AsciiMetadataValue>,
+}
 
 impl Carry {
     pub(crate) fn new(proof: Option<Proof>) -> Self {
-        Self(proof)
+        Self {
+            proof,
+            machine: None,
+        }
+    }
+
+    pub(crate) fn for_machine(proof: Proof, machine: &str) -> Result<Self, InvalidMachine> {
+        Ok(Self {
+            proof: Some(proof),
+            machine: Some(machine.parse().map_err(|_| InvalidMachine)?),
+        })
     }
 }
 
+#[derive(Debug, thiserror::Error)]
+#[error("a machine's id is visible ASCII characters")]
+pub struct InvalidMachine;
+
 impl Interceptor for Carry {
     fn call(&mut self, mut request: Request<()>) -> Result<Request<()>, Status> {
-        if let Some(Proof(bearer)) = &self.0 {
+        if let Some(Proof(bearer)) = &self.proof {
             request
                 .metadata_mut()
                 .insert(crate::api::proof::METADATA, bearer.clone());
+        }
+        if let Some(machine) = &self.machine {
+            request
+                .metadata_mut()
+                .insert(crate::api::proof::FOR_MACHINE, machine.clone());
         }
         Ok(request)
     }

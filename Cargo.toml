@@ -19,6 +19,8 @@ members = [
     "guest/init/proto",
     "guest/program",
     "guest/kernel",
+    "fork",
+    "forkd",
     "ingress/bin",
     "installer",
     "machine",
