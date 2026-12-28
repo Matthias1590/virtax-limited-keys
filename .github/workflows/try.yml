@@ -1,5 +1,6 @@
 # The demos on real virtual machines, in your own fork of this repository: Actions, "try", Run workflow. It takes the
-# programs of the release named below, so nothing is built, and is done in about 8 minutes.
+# programs the workflow "real" built here, and is done in about 8 minutes. If they can't be had it builds them, which
+# takes about 25 minutes more.
 name: try
 
 on:
@@ -9,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 defaults:
   run:
@@ -17,17 +19,27 @@ defaults:
 jobs:
   try:
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 90
     env:
       GH_TOKEN: ${{ github.token }}
       N: ${{ inputs.queens }}
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - run: |
-          gh release download mfork-1 -R Matthias1590/virtax-limited-keys -p ours.tar.gz
-          mkdir ours && tar -xzf ours.tar.gz -C ours
-          (cd ours && sha256sum --check --strict ../real/ours.sums)
+      - id: built
+        run: |
+          gh run download "$(cat real/built-by)" -R Matthias1590/virtax-limited-keys -n ours -D ours && echo here=yes >>"$GITHUB_OUTPUT" || rm -rf ours
+      - if: steps.built.outputs.here != 'yes'
+        env: { VIRTAX_RELEASE: 0.1.25 }
+        run: |
+          ./setup --release --without-go-modules
+          (cd worker/images && go mod download)
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cargo build --release --locked -p virtax-control -p virtax-worker -p virtax-cli -p virtax-mforkd
+          RUSTFLAGS="-C target-feature=+crt-static" cargo build --release --locked --target x86_64-unknown-linux-gnu -p virtax-fork
+          mkdir ours && cp target/release/{virtax-control,virtax-worker,vx,mforkd,forktop} target/x86_64-unknown-linux-gnu/release/{mfork,queens} ours/
+          rm -rf target # room for the cluster
+      - run: chmod +x ours/*
       - run: MFORKD=ours/mforkd real/up ours
         env: { POOL: 24GiB }
       - run: |

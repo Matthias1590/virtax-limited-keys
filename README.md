@@ -48,7 +48,9 @@ New here, as far as we could find:
 
 ## See it
 
-[`real/up`](real/up) installs the cluster on one throwaway machine with KVM and Ubuntu 26.04, a GitHub runner for instance, with these programs in place of the released ones. It changes that machine's network and doesn't undo it.
+In your own fork of this repository: Actions, `try`, Run workflow. It runs both demos below on real virtual machines and needs nothing of yours.
+
+Or by hand: [`real/up`](real/up) installs the cluster on one throwaway machine with KVM and Ubuntu 26.04, a GitHub runner for instance, with these programs in place of the released ones. It changes that machine's network and doesn't undo it.
 
 ```sh
 # build: see .github/workflows/real.yml, which does all of this
