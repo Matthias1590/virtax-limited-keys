@@ -55,7 +55,8 @@ for _ in $(seq 120); do
 done
 echo "was $was, now $now"
 [ "$was" != "$now" ]
-vx machine exec "$copy" -- touch /moved
+# The copy may have done it all and ended before this call is answered; what it did is looked at below.
+vx machine exec "$copy" -- touch /moved || true
 until_said 'two: held' 200
 said
 said | grep -q '^ended: 7 moved, then made mch_'
