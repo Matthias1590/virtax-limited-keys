@@ -64,8 +64,11 @@ away() {
     local id
     export VIRTAX_API_KEY=$operator
     for id in $(vx machine list --json | ids mch); do
-        vx machine stop --force "$id" >/dev/null 2>&1 || true
-        for _ in $(seq 50); do vx machine remove "$id" >/dev/null 2>&1 && break; sleep 0.2; done
+        for _ in $(seq 50); do
+            vx machine stop --force "$id" >/dev/null 2>&1 || true # not while it is being captured
+            vx machine remove "$id" >/dev/null 2>&1 && break
+            sleep 0.2
+        done
     done
     for id in $(vx point list --json | ids pnt); do vx point remove "$id" >/dev/null; done
     for id in $(vx disk list --json | ids dsk); do

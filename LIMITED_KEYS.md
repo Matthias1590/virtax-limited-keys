@@ -1,6 +1,6 @@
 # Limited keys
 
-A fork of [virtax](https://github.com/boxd-sh/virtax) 0.1.25 with one thing added: an API key that can be handed to a program you don't trust, such as an AI agent. In virtax a key can do everything its person can. A limited key can
+Part of [mfork](README.md), a fork of [virtax](https://github.com/boxd-sh/virtax) 0.1.25: an API key that can be handed to a program you don't trust, such as an AI agent. In virtax a key can do everything its person can. A limited key can
 
 - start machines only from the points you name, on the networks you name;
 - have at most so many machines, processors, memory and storage at once;
@@ -29,7 +29,7 @@ Both sides refuse by default. A kind of change or an API method that virtax adds
 
 - Reads and commands are judged by the state of the control node that is asked. One cut off from the others goes on serving them until it hears of the revocation. Changes can't slip through that way.
 - Machines on one network reach each other, whoever made them. Name a network of the key's own.
-- A key's own end is looked at once a second. At most 100 keys can be made under one limited key.
+- A key's own end is looked at once a second. At most 256 keys can be made under one limited key.
 - What runs inside a machine goes on after the key is revoked. Stop or remove the machine to end it.
 - Whoever can run commands in a machine can read the environment and secrets of the point it was started from. Name points that hold nothing you wouldn't give the agent.
 - A net keeps the egress rules of the point. A limited key can't change them.
