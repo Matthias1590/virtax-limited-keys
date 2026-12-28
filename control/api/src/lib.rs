@@ -50,8 +50,8 @@ pub mod proof {
 
     pub const METADATA: &str = "authorization";
     /// Names a machine the call is made for. It is then answered as if made
-    /// with the limited key that machine was made with, and so can do less
-    /// than the key it is made with, never more.
+    /// with the limited key that machine was made with. Only the person whose
+    /// key that is may name it, and the operator, whom it takes rights from.
     pub const FOR_MACHINE: &str = "virtax-for-machine";
     const SCHEME: &str = "Bearer ";
 

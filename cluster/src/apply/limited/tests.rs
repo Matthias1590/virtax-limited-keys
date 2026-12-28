@@ -638,11 +638,15 @@ fn a_key_under_a_key_is_narrower_counts_for_both_and_goes_with_it() {
         &mut state,
         with("child", new_key("grandchild", Some(key_limits()))),
     ));
+    assert_eq!(room(&state, "grandchild"), Some(3));
     done(fork(&mut state, "a", "m1"));
+    assert_eq!(room(&state, "grandchild"), Some(2));
+    assert_eq!(room(&state, "nobody's"), None);
     done(fork(&mut state, "child", "m2"));
     done(fork(&mut state, "grandchild", "m3"));
     assert_eq!(used(&state, "a").machines, 3);
     assert_eq!(used(&state, "child").machines, 2);
+    assert_eq!(room(&state, "grandchild"), Some(0), "as the first key has");
     assert_eq!(
         refused(fork(&mut state, "grandchild", "m4")),
         OVER,

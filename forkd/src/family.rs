@@ -752,7 +752,8 @@ impl Family {
     }
 
     async fn noted(&self, caller: &Placed, name: &str, what: &str) -> Result<(), Status> {
-        let mut labels = caller.labels.clone();
+        // As they are now: `caller` is what the worker last heard of it.
+        let mut labels = self.machine(&caller.id).await?.labels;
         labels.insert(name.to_owned(), what.to_owned());
         let update = machine::UpdateRequest {
             machine: caller.id.clone(),
