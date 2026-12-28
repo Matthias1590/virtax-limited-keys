@@ -45,7 +45,7 @@ alone
 
 echo "== forkd ends at every place where it may leave something half done"
 begin "exec /bin/fork-try $most 1 dies"
-until_said 'fork-try: ' 240
+until_said 'fork-try: ' 600 # the worker waits up to half a minute before it starts a service that keeps ending
 said
 said | grep -q 'fork-try: held'
 [ "$(sudo grep -c '^forkd dies at' /var/lib/virtax/services/host/forkd/log)" = 11 ]
