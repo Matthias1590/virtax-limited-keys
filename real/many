@@ -47,7 +47,7 @@ until_said 'fork-try: ' 200
 said
 said | grep -q 'fork-try: held'
 away
-template docker.io/library/busybox:1.37 64M "$programs/queens"
+template docker.io/library/busybox:1.37 128M "$programs/queens"
 
 echo "== a tree as deep as the board"
 most=60
@@ -65,9 +65,18 @@ echo "-- the tree"
 cat tree
 away
 
-echo "== the same with room for 20 machines, which is too few"
-template docker.io/library/busybox:1.37 64M "$programs/queens"
+echo "== the same with room for 20 machines, so that some have to wait for others"
+template docker.io/library/busybox:1.37 128M "$programs/queens"
 most=20
+begin 'exec /bin/queens 5'
+until_said ' ways\|not counted' 400
+said
+said | grep -q '5 queens: 10 ways\|not counted'
+away
+
+echo "== and for 3, which can't do"
+template docker.io/library/busybox:1.37 128M "$programs/queens"
+most=3
 begin 'exec /bin/queens 5'
 until_said ' ways\|not counted' 400
 said
