@@ -60,7 +60,7 @@ real/forks ours     # the proof
 ```
 
 - [`what-if.sh`](fork/what-if.sh): a live Redis that is only in memory has grown too large. It makes four copies of its machine, and each tries another way to shrink it on its own copy of the running database, and checks every order. The original, which nothing happened to meanwhile, does the one that worked.
-- [`queens.rs`](fork/src/bin/queens.rs): places queens on a chessboard and never takes one back. Where there is a choice, the machine makes a copy for each.
+- [`queens.rs`](fork/src/bin/queens.rs): places queens on a chessboard and never takes one back. Where there is a choice, the machine makes a copy for each. Where there is no room for all of them, it waits for those it made and goes on with the rest.
 - [`forktop`](mforkd/src/bin/forktop.rs) shows the tree of machines while it grows.
 
 From Rust: `virtax_fork::{fork, wait, kill, say}` ([`fork/src/lib.rs`](fork/src/lib.rs), no dependencies). From anything else: run `mfork`, or speak its few lines of HTTP.
