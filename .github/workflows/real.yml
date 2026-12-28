@@ -67,7 +67,7 @@ jobs:
           # What runs in a machine finds no libraries there.
           RUSTFLAGS="-C target-feature=+crt-static" cargo build --release --locked --target x86_64-unknown-linux-gnu -p virtax-fork
           git rev-parse HEAD > target/built
-          mkdir ours && cp target/release/{virtax-control,virtax-worker,vx,limited-key-proof,forkd} target/x86_64-unknown-linux-gnu/release/{fork-try,mfork} ours/ && ls -lh ours && df -h /
+          mkdir ours && cp target/release/{virtax-control,virtax-worker,vx,limited-key-proof,forkd,forktop} target/x86_64-unknown-linux-gnu/release/{fork-try,mfork,queens} ours/ && ls -lh ours && df -h /
       - uses: actions/upload-artifact@v7
         with: { name: ours, path: ours, compression-level: 1 }
       - uses: actions/cache/save@v5
@@ -90,10 +90,13 @@ jobs:
         run: |
           cargo build --locked -p virtax-real -p virtax-forkd
           RUSTFLAGS="-C target-feature=+crt-static" cargo build --locked --target x86_64-unknown-linux-gnu -p virtax-fork
-          cp target/debug/{limited-key-proof,forkd} target/x86_64-unknown-linux-gnu/debug/{fork-try,mfork} ours/
+          cp target/debug/{limited-key-proof,forkd,forktop} target/x86_64-unknown-linux-gnu/debug/{fork-try,mfork,queens} ours/
       - run: chmod +x ours/* && FORKD=ours/forkd real/up ours
       - name: Forks
         run: real/forks ours
+      - name: Demo
+        if: always()
+        run: real/demo ours
       - name: Prove
         run: |
           . ~/virtax-real/env

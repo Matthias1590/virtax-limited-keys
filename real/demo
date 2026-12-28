@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# real/demo <directory>: on the cluster real/up made with FORKD, the two demos, and the tree of machines each makes as
+# forktop records it.
+set -euo pipefail
+. "${REAL_DIR:-$HOME/virtax-real}/env"
+programs=$1
+. "$(dirname "$0")/machines.sh"
+here=$(realpath "$(dirname "$0")/..")
+
+# shown <script> <text it ends with>: runs it, with the tree it makes
+shown() {
+    local top
+    begin "$1"
+    "$programs/forktop" --record >tree &
+    top=$!
+    until_said "$2" 240
+    sleep 3
+    kill $top
+    said
+    echo "-- the tree"
+    cat tree
+}
+
+echo "== what-if: four ways to shrink a live database, each tried on a copy of it"
+template docker.io/library/redis:8-alpine 256M "$programs/mfork" "$here/fork/what-if.sh"
+most=5
+shown 'exec /bin/what-if.sh' 'what-if is done'
+away
+
+echo "== queens: a machine for every choice"
+template docker.io/library/busybox:1.37 128M "$programs/queens"
+most=20
+shown "exec /bin/queens ${N:-4}" ' ways'
+away
