@@ -45,3 +45,7 @@ jobs:
       - run: |
           real/demo ours | tee said
           grep -v '^@\|^[├└│ ]*mch_.*  ' said >>"$GITHUB_STEP_SUMMARY"
+      - if: failure()
+        run: |
+          sudo cat /var/lib/virtax/services/host/mforkd/log
+          sudo journalctl -u 'virtax-worker*' -o short-precise --no-pager | cut -c 1-400 | tail -4000

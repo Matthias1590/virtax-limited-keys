@@ -65,6 +65,18 @@ echo "-- the tree"
 cat tree
 away
 
+echo "== and four times more"
+template docker.io/library/busybox:1.37 128M "$programs/queens"
+most=60
+for _ in 1 2 3 4; do
+    begin 'exec /bin/queens 5'
+    until_said ' ways\|not counted' 400
+    said
+    said | grep -q '5 queens: 10 ways'
+    VIRTAX_API_KEY=$operator vx machine stop --force "$machine" >/dev/null
+done
+away
+
 echo "== the same with room for 20 machines, so that some have to wait for others"
 template docker.io/library/busybox:1.37 128M "$programs/queens"
 most=20

@@ -15,7 +15,7 @@
 
 use std::time::{Duration, Instant};
 
-use virtax_fork::{Error, Fork, fork, say, wait};
+use virtax_fork::{Error, Fork, exit, fork, say, wait};
 
 fn free(board: &[usize], n: usize) -> Vec<usize> {
     let attacked = |place: usize| {
@@ -81,6 +81,16 @@ fn next_row(
     Ok(Some(found))
 }
 
+/// Ends this copy with `code`, which mforkd keeps for the machine it is a copy
+/// of. An exit code of the program alone is told by virtax's worker, which on
+/// a busy host may miss it.
+fn end(code: i32) -> ! {
+    if let Ok(code) = u8::try_from(code) {
+        let _ = exit(code);
+    }
+    std::process::exit(UNKNOWN)
+}
+
 fn main() {
     let n = std::env::args()
         .nth(1)
@@ -90,7 +100,7 @@ fn main() {
     loop {
         let places = free(&board, n);
         if board.len() == n || places.is_empty() {
-            std::process::exit(i32::from(board.len() == n));
+            end(i32::from(board.len() == n));
         }
         let first = board.is_empty();
         let told = next_row(&mut board, places);
@@ -106,10 +116,10 @@ fn main() {
         }
         match told {
             Ok(None) => {}
-            Ok(Some(found)) => std::process::exit(found),
+            Ok(Some(found)) => end(found),
             Err(why) => {
                 eprintln!("{why}");
-                std::process::exit(UNKNOWN);
+                end(UNKNOWN);
             }
         }
     }
