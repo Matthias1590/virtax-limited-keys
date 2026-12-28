@@ -71,22 +71,23 @@ On real virtual machines, on GitHub runners with 2 processors and 8 GB of memory
 
 | What | What came of it | Log |
 |---|---|---|
-| 4 copies of one machine, 10 rounds | made in 210 to 258 ms. Each had a number that was only in memory and a file that was only on the disk, as they were at the call, and told how it ended | [forks](real/logs/forks.txt) |
-| 32 copies of one machine, 3 rounds | the call is answered after 293 to 462 ms. The host has 2 processors, so it takes 9 to 10 s until all 32 have run, said what they found and are removed | [many](real/logs/many.txt) |
-| A connection open to the outside while 32 copies are made | the original gets its answer over it. Each copy is told within 37 ms that it has none, and connects again | [many](real/logs/many.txt) |
+| 4 copies of one machine, 10 rounds | made in 67 to 83 ms on this host, and in 190 to 330 ms on others. Each had a number that was only in memory and a file that was only on the disk, as they were at the call, and told how it ended | [forks](real/logs/forks.txt) |
+| 32 copies of one machine, 3 rounds | the call is answered after 218 to 341 ms. The host has 2 processors, so it takes about 9 s until all 32 have run, said what they found and are removed | [many](real/logs/many.txt) |
+| A connection open to the outside while 32 copies are made | the original gets its answer over it. Each copy is told within 106 ms that it has none, and connects again | [many](real/logs/many.txt) |
 | 16 bytes from `/dev/urandom` in each of the 32, drawn by a hook before the call returns | all different | [many](real/logs/many.txt) |
-| `mforkd` killed 200 times at random moments, during 100 rounds of 4 copies and 5 fork bombs | every call still made its 4 copies, each once, all from the call's moment, and nothing was left behind. Half of the calls took under 0.25 s, the longest 6.0 s | [forks](real/logs/forks.txt) |
-| `mforkd` ends itself at each of 11 places, from before the capture to before the last removal, once each | the same; at most 1.5 s for a call | [forks](real/logs/forks.txt) |
-| Three control nodes, the one that leads killed 18 times during 40 rounds | the same; most calls took under 0.8 s, and seven waited 2.9 to 4.2 s for a new leader | [three](real/logs/three.txt) |
-| A copy that does nothing but fork, given 3 machines | came to 3, left room for exactly one beside it, and was ended whole in 211 ms | [forks](real/logs/forks.txt) |
-| The same with room for 31 machines | came to 31, left room for exactly one beside it, and was ended whole in 2.6 s | [many](real/logs/many.txt) |
+| `mforkd` killed 200 times at random moments, during 140 rounds of 4 copies and 7 fork bombs | every call still made its 4 copies, each once, all from the call's moment, and nothing was left behind. Half of the calls took under 0.1 s, the longest 0.8 s, and 6 s in another run | [forks](real/logs/forks.txt) |
+| `mforkd` ends itself at each of 11 places, from before the capture to before the last removal, once each | the same; at most 0.5 s for a call | [forks](real/logs/forks.txt) |
+| Three control nodes, the one that leads killed 12 times during 40 rounds | the same; most calls took under 0.5 s, and two waited 3.5 s for a new leader | [three](real/logs/three.txt) |
+| A copy that does nothing but fork, given 3 machines | came to 3, left room for exactly one beside it, and was ended whole in 156 ms | [forks](real/logs/forks.txt) |
+| The same with room for 31 machines | came to 31, left room for exactly one beside it, and was ended whole in 2.7 s | [many](real/logs/many.txt) |
 | One more than the most | refused, each time | [forks](real/logs/forks.txt) |
 | The key of a running fork bomb revoked | no machine was made after that | [forks](real/logs/forks.txt) |
 | Two workers, each a virtual machine with a kernel of its own | the copies came to both, 18 on each. `wait`, the limit and `kill` made no difference between them | [two](real/logs/two.txt) |
 | A copy moved to the other worker while it lives | it forked there, told how it ended, and the original could make 4 again | [two](real/logs/two.txt) |
-| A machine that uses 600 MiB and writes all the time, 2 copies, 3 rounds | 3.7 to 4.7 s for the call, in which the machine stood still for at most 44 ms. Every copy had all of the memory | [many](real/logs/many.txt) |
+| A machine that uses 600 MiB and writes all the time, 2 copies, 3 rounds | 3.4 to 4.4 s for the call, in which the machine stood still for at most 96 ms. Every copy had all of the memory | [many](real/logs/many.txt) |
 | `mforkd` with a limited key in place of the operator's | the same as with the operator's, and for a machine not made under that key it can do nothing | [forks](real/logs/forks.txt) |
-| 5 queens, a machine for every choice, up to 5 deep | 10 ways, 52 machines in all, 48 of them at once, 31 s with the start | [many](real/logs/many.txt) |
+| 5 queens, a machine for every choice, up to 5 deep | 10 ways, 54 machines in all, 46 of them at once, 30 s with the start | [many](real/logs/many.txt) |
+| The same with room for 20 or for 3 machines | too few, and it says so: "not counted" | [many](real/logs/many.txt) |
 
 After each run with 4 copies the cluster was looked through: it held the one machine, its disk and what they were made from, and nothing else. [`real/logs`](real/logs/README.md) says which runs these are from, and what other runs showed.
 

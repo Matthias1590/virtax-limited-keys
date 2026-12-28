@@ -3,7 +3,7 @@ ctl-0     control  x86-64        192.168.78.1                                  1
 worker-0  worker   x86-64        192.168.78.10  serving     included   alive   14b855de77d891b0  5-13
 worker-1  worker   x86-64        192.168.78.11  serving     included   alive   14b855de77d891b0  5-13
 {
-  "id": "mch_8f3c09428f7fbde943c3",
+  "id": "mch_fb93e40f6c85a8c96159",
   "inside": {
     "args": [
       "-c",
@@ -20,7 +20,7 @@ worker-1  worker   x86-64        192.168.78.11  serving     included   alive   1
     "services": []
   },
   "labels": {},
-  "made": "2026-12-28T18:30:06.743192883Z",
+  "made": "2026-12-28T20:55:04.821566932Z",
   "name": "forks",
   "needs": {
     "architecture": "x86-64"
@@ -31,7 +31,7 @@ worker-1  worker   x86-64        192.168.78.11  serving     included   alive   1
     "cpus": 1,
     "devices": [
       {
-        "disk": "dsk_db7bb346c3f2057edfa3",
+        "disk": "dsk_52b44ca20af1da6ae959",
         "kind": "block",
         "name": "boot"
       },
@@ -41,7 +41,7 @@ worker-1  worker   x86-64        192.168.78.11  serving     included   alive   1
         "kind": "net",
         "name": "eth0",
         "names": [],
-        "network": "net_564014fbfa6e9e755ed1"
+        "network": "net_818750cd315dd1a6741e"
       }
     ],
     "kind": "oci",
@@ -55,24 +55,24 @@ worker-1  worker   x86-64        192.168.78.11  serving     included   alive   1
   "wanted": "running"
 }
 == as on one worker
-this is mch_b6d669271ab0cf4ec269
-ok: round 1: 4 copies in 909 ms, each with the memory and the disk of the call, waited for after 11374 ms
-ok: round 2: 4 copies in 778 ms, each with the memory and the disk of the call, waited for after 11000 ms
-ok: round 3: 4 copies in 1121 ms, each with the memory and the disk of the call, waited for after 11304 ms
-ok: round 4: 4 copies in 1905 ms, each with the memory and the disk of the call, waited for after 11392 ms
-ok: round 5: 4 copies in 1858 ms, each with the memory and the disk of the call, waited for after 12082 ms
-ok: the original's connection goes on, each of 4 copies is told within 11 ms that it has none and connects again, and each has random numbers of its own
+this is mch_1f640091bc139f07bf2c
+ok: round 1: 4 copies in 1644 ms, each with the memory and the disk of the call, waited for after 9730 ms
+ok: round 2: 4 copies in 1105 ms, each with the memory and the disk of the call, waited for after 8442 ms
+ok: round 3: 4 copies in 878 ms, each with the memory and the disk of the call, waited for after 10203 ms
+ok: round 4: 4 copies in 1589 ms, each with the memory and the disk of the call, waited for after 9484 ms
+ok: round 5: 4 copies in 626 ms, each with the memory and the disk of the call, waited for after 9965 ms
+ok: the original's connection goes on, each of 4 copies is told within 14 ms that it has none and connects again, and each has random numbers of its own
 ok: after those, 4 of 5 asked for are let in, one more is refused, and all are killed
-ok: a fork bomb, mch_6b4e1480c21aa244d32a, came to the 3 machines it was given and no more, and was ended whole in 707 ms
+ok: a fork bomb, mch_cc47e2104db73c4b948d, came to the 3 machines it was given and no more, and was ended whole in 513 ms
 ok: after the bomb, 4 of 5 asked for are let in, one more is refused, and all are killed
 fork-try: held
 machines seen on each worker:
 worker-1 18
 worker-0 18
 == a copy that moves
-The machine mch_db4414ad3de4797dff36 is moving.
-was mch_db4414ad3de4797dff36 worker-0, now mch_db4414ad3de4797dff36 worker-1
-made mch_db4414ad3de4797dff36
-ended: 7 moved, then made mch_fbd8d76375f26f5b9d5b
-left: original mch_9b9bed9382e1a6fa8892 mch_c42961ea827983ba4ab3 mch_5b6a88aed4b43c2a3018 mch_117aa604a8d5147a6af5
+The machine mch_6785126c505075236a64 is moving.
+was mch_6785126c505075236a64 worker-0, now mch_6785126c505075236a64 worker-1
+made mch_6785126c505075236a64
+ended: 7 moved, then made mch_baa88611522766737b53
+left: original mch_4546589057b2c2b31d22 mch_217d8459670ff56e921f mch_27382cd552e489b52e03 mch_cfa94c5dbd9f6081420b
 two: held

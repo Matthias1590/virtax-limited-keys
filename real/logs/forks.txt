@@ -1,194 +1,246 @@
 == fork, wait and kill
-this is mch_b0b631dfab45ed1e057d
-ok: round 1: 4 copies in 258 ms, each with the memory and the disk of the call, waited for after 1258 ms
-ok: round 2: 4 copies in 217 ms, each with the memory and the disk of the call, waited for after 1316 ms
-ok: round 3: 4 copies in 219 ms, each with the memory and the disk of the call, waited for after 1443 ms
-ok: round 4: 4 copies in 246 ms, each with the memory and the disk of the call, waited for after 1409 ms
-ok: round 5: 4 copies in 214 ms, each with the memory and the disk of the call, waited for after 1354 ms
-ok: round 6: 4 copies in 244 ms, each with the memory and the disk of the call, waited for after 1495 ms
-ok: round 7: 4 copies in 223 ms, each with the memory and the disk of the call, waited for after 1373 ms
-ok: round 8: 4 copies in 222 ms, each with the memory and the disk of the call, waited for after 1169 ms
-ok: round 9: 4 copies in 210 ms, each with the memory and the disk of the call, waited for after 1271 ms
-ok: round 10: 4 copies in 237 ms, each with the memory and the disk of the call, waited for after 1353 ms
+this is mch_4c02e41c3a2591fa9526
+ok: round 1: 4 copies in 79 ms, each with the memory and the disk of the call, waited for after 845 ms
+ok: round 2: 4 copies in 77 ms, each with the memory and the disk of the call, waited for after 854 ms
+ok: round 3: 4 copies in 83 ms, each with the memory and the disk of the call, waited for after 848 ms
+ok: round 4: 4 copies in 67 ms, each with the memory and the disk of the call, waited for after 853 ms
+ok: round 5: 4 copies in 78 ms, each with the memory and the disk of the call, waited for after 910 ms
+ok: round 6: 4 copies in 80 ms, each with the memory and the disk of the call, waited for after 925 ms
+ok: round 7: 4 copies in 71 ms, each with the memory and the disk of the call, waited for after 854 ms
+ok: round 8: 4 copies in 76 ms, each with the memory and the disk of the call, waited for after 848 ms
+ok: round 9: 4 copies in 73 ms, each with the memory and the disk of the call, waited for after 842 ms
+ok: round 10: 4 copies in 71 ms, each with the memory and the disk of the call, waited for after 866 ms
 ok: the original's connection goes on, each of 4 copies is told within 0 ms that it has none and connects again, and each has random numbers of its own
 ok: after those, 4 of 5 asked for are let in, one more is refused, and all are killed
-ok: a fork bomb, mch_e351e1becdac81063d0b, came to the 3 machines it was given and no more, and was ended whole in 211 ms
+ok: a fork bomb, mch_d0cdf5292480d2a8b494, came to the 3 machines it was given and no more, and was ended whole in 156 ms
 ok: after the bomb, 4 of 5 asked for are let in, one more is refused, and all are killed
 fork-try: held
 == mforkd is killed 200 times at random moments, whatever it does
-this is mch_625ff1c15e3a010f135d
-ok: round 1: 4 copies in 222 ms, each with the memory and the disk of the call, waited for after 1419 ms
-ok: round 2: 4 copies in 321 ms, each with the memory and the disk of the call, waited for after 2474 ms
-ok: round 3: 4 copies in 894 ms, each with the memory and the disk of the call, waited for after 2240 ms
-ok: round 4: 4 copies in 253 ms, each with the memory and the disk of the call, waited for after 1776 ms
-ok: round 5: 4 copies in 208 ms, each with the memory and the disk of the call, waited for after 1414 ms
-ok: round 6: 4 copies in 188 ms, each with the memory and the disk of the call, waited for after 1377 ms
-ok: round 7: 4 copies in 339 ms, each with the memory and the disk of the call, waited for after 1668 ms
-ok: round 8: 4 copies in 216 ms, each with the memory and the disk of the call, waited for after 3032 ms
-ok: round 9: 4 copies in 208 ms, each with the memory and the disk of the call, waited for after 1360 ms
-ok: round 10: 4 copies in 274 ms, each with the memory and the disk of the call, waited for after 1557 ms
-ok: round 11: 4 copies in 246 ms, each with the memory and the disk of the call, waited for after 1517 ms
-ok: round 12: 4 copies in 266 ms, each with the memory and the disk of the call, waited for after 1596 ms
-ok: round 13: 4 copies in 381 ms, each with the memory and the disk of the call, waited for after 1596 ms
-ok: round 14: 4 copies in 227 ms, each with the memory and the disk of the call, waited for after 1489 ms
-ok: round 15: 4 copies in 278 ms, each with the memory and the disk of the call, waited for after 1497 ms
-ok: round 16: 4 copies in 247 ms, each with the memory and the disk of the call, waited for after 1520 ms
-ok: round 17: 4 copies in 202 ms, each with the memory and the disk of the call, waited for after 1299 ms
-ok: round 18: 4 copies in 274 ms, each with the memory and the disk of the call, waited for after 1668 ms
-ok: round 19: 4 copies in 1606 ms, each with the memory and the disk of the call, waited for after 2593 ms
-ok: round 20: 4 copies in 205 ms, each with the memory and the disk of the call, waited for after 1520 ms
+this is mch_409793a23c3d78db0171
+ok: round 1: 4 copies in 84 ms, each with the memory and the disk of the call, waited for after 832 ms
+ok: round 2: 4 copies in 183 ms, each with the memory and the disk of the call, waited for after 880 ms
+ok: round 3: 4 copies in 126 ms, each with the memory and the disk of the call, waited for after 1034 ms
+ok: round 4: 4 copies in 80 ms, each with the memory and the disk of the call, waited for after 821 ms
+ok: round 5: 4 copies in 79 ms, each with the memory and the disk of the call, waited for after 891 ms
+ok: round 6: 4 copies in 77 ms, each with the memory and the disk of the call, waited for after 886 ms
+ok: round 7: 4 copies in 63 ms, each with the memory and the disk of the call, waited for after 878 ms
+ok: round 8: 4 copies in 81 ms, each with the memory and the disk of the call, waited for after 930 ms
+ok: round 9: 4 copies in 78 ms, each with the memory and the disk of the call, waited for after 896 ms
+ok: round 10: 4 copies in 87 ms, each with the memory and the disk of the call, waited for after 900 ms
+ok: round 11: 4 copies in 101 ms, each with the memory and the disk of the call, waited for after 879 ms
+ok: round 12: 4 copies in 82 ms, each with the memory and the disk of the call, waited for after 903 ms
+ok: round 13: 4 copies in 89 ms, each with the memory and the disk of the call, waited for after 884 ms
+ok: round 14: 4 copies in 74 ms, each with the memory and the disk of the call, waited for after 1339 ms
+ok: round 15: 4 copies in 85 ms, each with the memory and the disk of the call, waited for after 883 ms
+ok: round 16: 4 copies in 74 ms, each with the memory and the disk of the call, waited for after 841 ms
+ok: round 17: 4 copies in 79 ms, each with the memory and the disk of the call, waited for after 862 ms
+ok: round 18: 4 copies in 81 ms, each with the memory and the disk of the call, waited for after 873 ms
+ok: round 19: 4 copies in 85 ms, each with the memory and the disk of the call, waited for after 889 ms
+ok: round 20: 4 copies in 76 ms, each with the memory and the disk of the call, waited for after 858 ms
 ok: after those, 4 of 5 asked for are let in, one more is refused, and all are killed
-ok: a fork bomb, mch_1a24985880ce567617e8, came to the 3 machines it was given and no more, and was ended whole in 326 ms
+ok: a fork bomb, mch_a5c87a5686ff794805b7, came to the 3 machines it was given and no more, and was ended whole in 154 ms
 ok: after the bomb, 4 of 5 asked for are let in, one more is refused, and all are killed
 fork-try: held
-killed 48 times so far, over 1 machines
-this is mch_2a20df9e365bfad8bd08
-ok: round 1: 4 copies in 213 ms, each with the memory and the disk of the call, waited for after 1703 ms
-ok: round 2: 4 copies in 210 ms, each with the memory and the disk of the call, waited for after 1437 ms
-ok: round 3: 4 copies in 583 ms, each with the memory and the disk of the call, waited for after 1958 ms
-ok: round 4: 4 copies in 222 ms, each with the memory and the disk of the call, waited for after 2344 ms
-ok: round 5: 4 copies in 248 ms, each with the memory and the disk of the call, waited for after 1515 ms
-ok: round 6: 4 copies in 314 ms, each with the memory and the disk of the call, waited for after 1635 ms
-ok: round 7: 4 copies in 743 ms, each with the memory and the disk of the call, waited for after 1471 ms
-ok: round 8: 4 copies in 236 ms, each with the memory and the disk of the call, waited for after 1523 ms
-ok: round 9: 4 copies in 1040 ms, each with the memory and the disk of the call, waited for after 2368 ms
-ok: round 10: 4 copies in 212 ms, each with the memory and the disk of the call, waited for after 2294 ms
-ok: round 11: 4 copies in 231 ms, each with the memory and the disk of the call, waited for after 1580 ms
-ok: round 12: 4 copies in 223 ms, each with the memory and the disk of the call, waited for after 1444 ms
-ok: round 13: 4 copies in 229 ms, each with the memory and the disk of the call, waited for after 2193 ms
-ok: round 14: 4 copies in 563 ms, each with the memory and the disk of the call, waited for after 3436 ms
-ok: round 15: 4 copies in 182 ms, each with the memory and the disk of the call, waited for after 2100 ms
-ok: round 16: 4 copies in 285 ms, each with the memory and the disk of the call, waited for after 1638 ms
-ok: round 17: 4 copies in 263 ms, each with the memory and the disk of the call, waited for after 1476 ms
-ok: round 18: 4 copies in 277 ms, each with the memory and the disk of the call, waited for after 1598 ms
-ok: round 19: 4 copies in 200 ms, each with the memory and the disk of the call, waited for after 1572 ms
-ok: round 20: 4 copies in 267 ms, each with the memory and the disk of the call, waited for after 1472 ms
+killed 25 times so far, over 1 machines
+this is mch_c94ea1a0f5c40d0de5ad
+ok: round 1: 4 copies in 74 ms, each with the memory and the disk of the call, waited for after 859 ms
+ok: round 2: 4 copies in 86 ms, each with the memory and the disk of the call, waited for after 870 ms
+ok: round 3: 4 copies in 88 ms, each with the memory and the disk of the call, waited for after 934 ms
+ok: round 4: 4 copies in 84 ms, each with the memory and the disk of the call, waited for after 920 ms
+ok: round 5: 4 copies in 91 ms, each with the memory and the disk of the call, waited for after 908 ms
+ok: round 6: 4 copies in 96 ms, each with the memory and the disk of the call, waited for after 909 ms
+ok: round 7: 4 copies in 88 ms, each with the memory and the disk of the call, waited for after 889 ms
+ok: round 8: 4 copies in 92 ms, each with the memory and the disk of the call, waited for after 1246 ms
+ok: round 9: 4 copies in 88 ms, each with the memory and the disk of the call, waited for after 1175 ms
+ok: round 10: 4 copies in 83 ms, each with the memory and the disk of the call, waited for after 998 ms
+ok: round 11: 4 copies in 80 ms, each with the memory and the disk of the call, waited for after 856 ms
+ok: round 12: 4 copies in 82 ms, each with the memory and the disk of the call, waited for after 877 ms
+ok: round 13: 4 copies in 91 ms, each with the memory and the disk of the call, waited for after 902 ms
+ok: round 14: 4 copies in 78 ms, each with the memory and the disk of the call, waited for after 880 ms
+ok: round 15: 4 copies in 85 ms, each with the memory and the disk of the call, waited for after 1447 ms
+ok: round 16: 4 copies in 83 ms, each with the memory and the disk of the call, waited for after 870 ms
+ok: round 17: 4 copies in 86 ms, each with the memory and the disk of the call, waited for after 904 ms
+ok: round 18: 4 copies in 79 ms, each with the memory and the disk of the call, waited for after 887 ms
+ok: round 19: 4 copies in 75 ms, each with the memory and the disk of the call, waited for after 908 ms
+ok: round 20: 4 copies in 72 ms, each with the memory and the disk of the call, waited for after 903 ms
 ok: after those, 4 of 5 asked for are let in, one more is refused, and all are killed
-ok: a fork bomb, mch_13cbe6c01c4155faf36a, came to the 3 machines it was given and no more, and was ended whole in 220 ms
+ok: a fork bomb, mch_bbd0c96af6043a802b03, came to the 3 machines it was given and no more, and was ended whole in 151 ms
 ok: after the bomb, 4 of 5 asked for are let in, one more is refused, and all are killed
 fork-try: held
-killed 92 times so far, over 2 machines
-this is mch_667c2042aade0b981cc6
-ok: round 1: 4 copies in 366 ms, each with the memory and the disk of the call, waited for after 1504 ms
-ok: round 2: 4 copies in 225 ms, each with the memory and the disk of the call, waited for after 1677 ms
-ok: round 3: 4 copies in 210 ms, each with the memory and the disk of the call, waited for after 2159 ms
-ok: round 4: 4 copies in 924 ms, each with the memory and the disk of the call, waited for after 2197 ms
-ok: round 5: 4 copies in 741 ms, each with the memory and the disk of the call, waited for after 1831 ms
-ok: round 6: 4 copies in 226 ms, each with the memory and the disk of the call, waited for after 1444 ms
-ok: round 7: 4 copies in 233 ms, each with the memory and the disk of the call, waited for after 2625 ms
-ok: round 8: 4 copies in 199 ms, each with the memory and the disk of the call, waited for after 1520 ms
-ok: round 9: 4 copies in 204 ms, each with the memory and the disk of the call, waited for after 1502 ms
-ok: round 10: 4 copies in 251 ms, each with the memory and the disk of the call, waited for after 1418 ms
-ok: round 11: 4 copies in 276 ms, each with the memory and the disk of the call, waited for after 2017 ms
-ok: round 12: 4 copies in 654 ms, each with the memory and the disk of the call, waited for after 1931 ms
-ok: round 13: 4 copies in 1245 ms, each with the memory and the disk of the call, waited for after 2481 ms
-ok: round 14: 4 copies in 226 ms, each with the memory and the disk of the call, waited for after 1400 ms
-ok: round 15: 4 copies in 242 ms, each with the memory and the disk of the call, waited for after 1526 ms
-ok: round 16: 4 copies in 215 ms, each with the memory and the disk of the call, waited for after 1509 ms
-ok: round 17: 4 copies in 236 ms, each with the memory and the disk of the call, waited for after 1366 ms
-ok: round 18: 4 copies in 412 ms, each with the memory and the disk of the call, waited for after 1468 ms
-ok: round 19: 4 copies in 234 ms, each with the memory and the disk of the call, waited for after 1547 ms
-ok: round 20: 4 copies in 432 ms, each with the memory and the disk of the call, waited for after 3576 ms
+killed 52 times so far, over 2 machines
+this is mch_d0b818c43edfed2c4351
+ok: round 1: 4 copies in 78 ms, each with the memory and the disk of the call, waited for after 893 ms
+ok: round 2: 4 copies in 81 ms, each with the memory and the disk of the call, waited for after 879 ms
+ok: round 3: 4 copies in 149 ms, each with the memory and the disk of the call, waited for after 949 ms
+ok: round 4: 4 copies in 79 ms, each with the memory and the disk of the call, waited for after 920 ms
+ok: round 5: 4 copies in 71 ms, each with the memory and the disk of the call, waited for after 923 ms
+ok: round 6: 4 copies in 138 ms, each with the memory and the disk of the call, waited for after 943 ms
+ok: round 7: 4 copies in 90 ms, each with the memory and the disk of the call, waited for after 991 ms
+ok: round 8: 4 copies in 69 ms, each with the memory and the disk of the call, waited for after 1216 ms
+ok: round 9: 4 copies in 144 ms, each with the memory and the disk of the call, waited for after 1013 ms
+ok: round 10: 4 copies in 99 ms, each with the memory and the disk of the call, waited for after 869 ms
+ok: round 11: 4 copies in 86 ms, each with the memory and the disk of the call, waited for after 903 ms
+ok: round 12: 4 copies in 86 ms, each with the memory and the disk of the call, waited for after 862 ms
+ok: round 13: 4 copies in 84 ms, each with the memory and the disk of the call, waited for after 1755 ms
+ok: round 14: 4 copies in 74 ms, each with the memory and the disk of the call, waited for after 905 ms
+ok: round 15: 4 copies in 78 ms, each with the memory and the disk of the call, waited for after 895 ms
+ok: round 16: 4 copies in 69 ms, each with the memory and the disk of the call, waited for after 876 ms
+ok: round 17: 4 copies in 84 ms, each with the memory and the disk of the call, waited for after 1144 ms
+ok: round 18: 4 copies in 90 ms, each with the memory and the disk of the call, waited for after 876 ms
+ok: round 19: 4 copies in 91 ms, each with the memory and the disk of the call, waited for after 914 ms
+ok: round 20: 4 copies in 81 ms, each with the memory and the disk of the call, waited for after 895 ms
 ok: after those, 4 of 5 asked for are let in, one more is refused, and all are killed
-ok: a fork bomb, mch_9dfc586b49d51904f3f7, came to the 3 machines it was given and no more, and was ended whole in 238 ms
+ok: a fork bomb, mch_7bc6ab60e576b86825cc, came to the 3 machines it was given and no more, and was ended whole in 158 ms
 ok: after the bomb, 4 of 5 asked for are let in, one more is refused, and all are killed
 fork-try: held
-killed 137 times so far, over 3 machines
-this is mch_ce179620e92ac69db812
-ok: round 1: 4 copies in 242 ms, each with the memory and the disk of the call, waited for after 1570 ms
-ok: round 2: 4 copies in 711 ms, each with the memory and the disk of the call, waited for after 1910 ms
-ok: round 3: 4 copies in 6027 ms, each with the memory and the disk of the call, waited for after 6150 ms
-ok: round 4: 4 copies in 871 ms, each with the memory and the disk of the call, waited for after 2135 ms
-ok: round 5: 4 copies in 235 ms, each with the memory and the disk of the call, waited for after 1588 ms
-ok: round 6: 4 copies in 420 ms, each with the memory and the disk of the call, waited for after 1615 ms
-ok: round 7: 4 copies in 199 ms, each with the memory and the disk of the call, waited for after 1463 ms
-ok: round 8: 4 copies in 258 ms, each with the memory and the disk of the call, waited for after 2143 ms
-ok: round 9: 4 copies in 930 ms, each with the memory and the disk of the call, waited for after 2322 ms
-ok: round 10: 4 copies in 358 ms, each with the memory and the disk of the call, waited for after 2013 ms
-ok: round 11: 4 copies in 214 ms, each with the memory and the disk of the call, waited for after 2163 ms
-ok: round 12: 4 copies in 1733 ms, each with the memory and the disk of the call, waited for after 1962 ms
-ok: round 13: 4 copies in 244 ms, each with the memory and the disk of the call, waited for after 1518 ms
-ok: round 14: 4 copies in 220 ms, each with the memory and the disk of the call, waited for after 1351 ms
-ok: round 15: 4 copies in 247 ms, each with the memory and the disk of the call, waited for after 1321 ms
-ok: round 16: 4 copies in 850 ms, each with the memory and the disk of the call, waited for after 1777 ms
-ok: round 17: 4 copies in 291 ms, each with the memory and the disk of the call, waited for after 1940 ms
-ok: round 18: 4 copies in 233 ms, each with the memory and the disk of the call, waited for after 1443 ms
-ok: round 19: 4 copies in 211 ms, each with the memory and the disk of the call, waited for after 1509 ms
-ok: round 20: 4 copies in 331 ms, each with the memory and the disk of the call, waited for after 1480 ms
+killed 85 times so far, over 3 machines
+this is mch_5492756ec74bf9aeb387
+ok: round 1: 4 copies in 87 ms, each with the memory and the disk of the call, waited for after 839 ms
+ok: round 2: 4 copies in 63 ms, each with the memory and the disk of the call, waited for after 901 ms
+ok: round 3: 4 copies in 72 ms, each with the memory and the disk of the call, waited for after 893 ms
+ok: round 4: 4 copies in 79 ms, each with the memory and the disk of the call, waited for after 860 ms
+ok: round 5: 4 copies in 75 ms, each with the memory and the disk of the call, waited for after 881 ms
+ok: round 6: 4 copies in 80 ms, each with the memory and the disk of the call, waited for after 1004 ms
+ok: round 7: 4 copies in 80 ms, each with the memory and the disk of the call, waited for after 883 ms
+ok: round 8: 4 copies in 86 ms, each with the memory and the disk of the call, waited for after 887 ms
+ok: round 9: 4 copies in 786 ms, each with the memory and the disk of the call, waited for after 1751 ms
+ok: round 10: 4 copies in 84 ms, each with the memory and the disk of the call, waited for after 858 ms
+ok: round 11: 4 copies in 82 ms, each with the memory and the disk of the call, waited for after 917 ms
+ok: round 12: 4 copies in 86 ms, each with the memory and the disk of the call, waited for after 895 ms
+ok: round 13: 4 copies in 86 ms, each with the memory and the disk of the call, waited for after 895 ms
+ok: round 14: 4 copies in 86 ms, each with the memory and the disk of the call, waited for after 908 ms
+ok: round 15: 4 copies in 112 ms, each with the memory and the disk of the call, waited for after 922 ms
+ok: round 16: 4 copies in 87 ms, each with the memory and the disk of the call, waited for after 859 ms
+ok: round 17: 4 copies in 87 ms, each with the memory and the disk of the call, waited for after 864 ms
+ok: round 18: 4 copies in 100 ms, each with the memory and the disk of the call, waited for after 928 ms
+ok: round 19: 4 copies in 92 ms, each with the memory and the disk of the call, waited for after 896 ms
+ok: round 20: 4 copies in 89 ms, each with the memory and the disk of the call, waited for after 917 ms
 ok: after those, 4 of 5 asked for are let in, one more is refused, and all are killed
-ok: a fork bomb, mch_4f0478c2c7706ac3a3fa, came to the 3 machines it was given and no more, and was ended whole in 1038 ms
+ok: a fork bomb, mch_d5540bb42252eb467793, came to the 3 machines it was given and no more, and was ended whole in 185 ms
 ok: after the bomb, 4 of 5 asked for are let in, one more is refused, and all are killed
 fork-try: held
-killed 179 times so far, over 4 machines
-this is mch_7e23b9bb13ceb955cc40
-ok: round 1: 4 copies in 203 ms, each with the memory and the disk of the call, waited for after 1447 ms
-ok: round 2: 4 copies in 268 ms, each with the memory and the disk of the call, waited for after 1589 ms
-ok: round 3: 4 copies in 276 ms, each with the memory and the disk of the call, waited for after 1472 ms
-ok: round 4: 4 copies in 209 ms, each with the memory and the disk of the call, waited for after 1751 ms
-ok: round 5: 4 copies in 192 ms, each with the memory and the disk of the call, waited for after 1709 ms
-ok: round 6: 4 copies in 690 ms, each with the memory and the disk of the call, waited for after 3143 ms
-ok: round 7: 4 copies in 1776 ms, each with the memory and the disk of the call, waited for after 3053 ms
-ok: round 8: 4 copies in 263 ms, each with the memory and the disk of the call, waited for after 1544 ms
-ok: round 9: 4 copies in 265 ms, each with the memory and the disk of the call, waited for after 1597 ms
-ok: round 10: 4 copies in 710 ms, each with the memory and the disk of the call, waited for after 2131 ms
-ok: round 11: 4 copies in 228 ms, each with the memory and the disk of the call, waited for after 2728 ms
-ok: round 12: 4 copies in 190 ms, each with the memory and the disk of the call, waited for after 1428 ms
-ok: round 13: 4 copies in 210 ms, each with the memory and the disk of the call, waited for after 1983 ms
-ok: round 14: 4 copies in 257 ms, each with the memory and the disk of the call, waited for after 1462 ms
-ok: round 15: 4 copies in 220 ms, each with the memory and the disk of the call, waited for after 1450 ms
-ok: round 16: 4 copies in 215 ms, each with the memory and the disk of the call, waited for after 1710 ms
-ok: round 17: 4 copies in 209 ms, each with the memory and the disk of the call, waited for after 1560 ms
-ok: round 18: 4 copies in 230 ms, each with the memory and the disk of the call, waited for after 1531 ms
-ok: round 19: 4 copies in 219 ms, each with the memory and the disk of the call, waited for after 1438 ms
-ok: round 20: 4 copies in 224 ms, each with the memory and the disk of the call, waited for after 1637 ms
+killed 107 times so far, over 4 machines
+this is mch_9ec25a5d09985f2b70e2
+ok: round 1: 4 copies in 132 ms, each with the memory and the disk of the call, waited for after 928 ms
+ok: round 2: 4 copies in 86 ms, each with the memory and the disk of the call, waited for after 1494 ms
+ok: round 3: 4 copies in 148 ms, each with the memory and the disk of the call, waited for after 941 ms
+ok: round 4: 4 copies in 75 ms, each with the memory and the disk of the call, waited for after 894 ms
+ok: round 5: 4 copies in 87 ms, each with the memory and the disk of the call, waited for after 977 ms
+ok: round 6: 4 copies in 660 ms, each with the memory and the disk of the call, waited for after 1800 ms
+ok: round 7: 4 copies in 75 ms, each with the memory and the disk of the call, waited for after 896 ms
+ok: round 8: 4 copies in 84 ms, each with the memory and the disk of the call, waited for after 909 ms
+ok: round 9: 4 copies in 82 ms, each with the memory and the disk of the call, waited for after 929 ms
+ok: round 10: 4 copies in 86 ms, each with the memory and the disk of the call, waited for after 859 ms
+ok: round 11: 4 copies in 85 ms, each with the memory and the disk of the call, waited for after 1758 ms
+ok: round 12: 4 copies in 88 ms, each with the memory and the disk of the call, waited for after 899 ms
+ok: round 13: 4 copies in 117 ms, each with the memory and the disk of the call, waited for after 3164 ms
+ok: round 14: 4 copies in 94 ms, each with the memory and the disk of the call, waited for after 1159 ms
+ok: round 15: 4 copies in 79 ms, each with the memory and the disk of the call, waited for after 930 ms
+ok: round 16: 4 copies in 77 ms, each with the memory and the disk of the call, waited for after 1158 ms
+ok: round 17: 4 copies in 87 ms, each with the memory and the disk of the call, waited for after 1028 ms
+ok: round 18: 4 copies in 89 ms, each with the memory and the disk of the call, waited for after 964 ms
+ok: round 19: 4 copies in 83 ms, each with the memory and the disk of the call, waited for after 1159 ms
+ok: round 20: 4 copies in 85 ms, each with the memory and the disk of the call, waited for after 932 ms
 ok: after those, 4 of 5 asked for are let in, one more is refused, and all are killed
-ok: a fork bomb, mch_3b39019ee5dfb01f91e0, came to the 3 machines it was given and no more, and was ended whole in 250 ms
+ok: a fork bomb, mch_c5a9610a681a0ef470eb, came to the 3 machines it was given and no more, and was ended whole in 193 ms
 ok: after the bomb, 4 of 5 asked for are let in, one more is refused, and all are killed
 fork-try: held
-killed 200 times so far, over 5 machines
+killed 144 times so far, over 5 machines
+this is mch_ce11cbe337bad9b65e05
+ok: round 1: 4 copies in 79 ms, each with the memory and the disk of the call, waited for after 929 ms
+ok: round 2: 4 copies in 85 ms, each with the memory and the disk of the call, waited for after 948 ms
+ok: round 3: 4 copies in 72 ms, each with the memory and the disk of the call, waited for after 922 ms
+ok: round 4: 4 copies in 82 ms, each with the memory and the disk of the call, waited for after 1318 ms
+ok: round 5: 4 copies in 86 ms, each with the memory and the disk of the call, waited for after 999 ms
+ok: round 6: 4 copies in 88 ms, each with the memory and the disk of the call, waited for after 904 ms
+ok: round 7: 4 copies in 82 ms, each with the memory and the disk of the call, waited for after 915 ms
+ok: round 8: 4 copies in 138 ms, each with the memory and the disk of the call, waited for after 936 ms
+ok: round 9: 4 copies in 84 ms, each with the memory and the disk of the call, waited for after 932 ms
+ok: round 10: 4 copies in 92 ms, each with the memory and the disk of the call, waited for after 1202 ms
+ok: round 11: 4 copies in 80 ms, each with the memory and the disk of the call, waited for after 907 ms
+ok: round 12: 4 copies in 76 ms, each with the memory and the disk of the call, waited for after 1208 ms
+ok: round 13: 4 copies in 90 ms, each with the memory and the disk of the call, waited for after 1010 ms
+ok: round 14: 4 copies in 91 ms, each with the memory and the disk of the call, waited for after 900 ms
+ok: round 15: 4 copies in 70 ms, each with the memory and the disk of the call, waited for after 893 ms
+ok: round 16: 4 copies in 84 ms, each with the memory and the disk of the call, waited for after 899 ms
+ok: round 17: 4 copies in 86 ms, each with the memory and the disk of the call, waited for after 994 ms
+ok: round 18: 4 copies in 106 ms, each with the memory and the disk of the call, waited for after 869 ms
+ok: round 19: 4 copies in 82 ms, each with the memory and the disk of the call, waited for after 921 ms
+ok: round 20: 4 copies in 569 ms, each with the memory and the disk of the call, waited for after 1290 ms
+ok: after those, 4 of 5 asked for are let in, one more is refused, and all are killed
+ok: a fork bomb, mch_b74fe4bb2c95f78f96f2, came to the 3 machines it was given and no more, and was ended whole in 174 ms
+ok: after the bomb, 4 of 5 asked for are let in, one more is refused, and all are killed
+fork-try: held
+killed 176 times so far, over 6 machines
+this is mch_d8e07d07fff39fa326ff
+ok: round 1: 4 copies in 85 ms, each with the memory and the disk of the call, waited for after 896 ms
+ok: round 2: 4 copies in 87 ms, each with the memory and the disk of the call, waited for after 895 ms
+ok: round 3: 4 copies in 95 ms, each with the memory and the disk of the call, waited for after 1704 ms
+ok: round 4: 4 copies in 84 ms, each with the memory and the disk of the call, waited for after 911 ms
+ok: round 5: 4 copies in 148 ms, each with the memory and the disk of the call, waited for after 1441 ms
+ok: round 6: 4 copies in 86 ms, each with the memory and the disk of the call, waited for after 944 ms
+ok: round 7: 4 copies in 73 ms, each with the memory and the disk of the call, waited for after 1227 ms
+ok: round 8: 4 copies in 85 ms, each with the memory and the disk of the call, waited for after 983 ms
+ok: round 9: 4 copies in 821 ms, each with the memory and the disk of the call, waited for after 1786 ms
+ok: round 10: 4 copies in 88 ms, each with the memory and the disk of the call, waited for after 916 ms
+ok: round 11: 4 copies in 70 ms, each with the memory and the disk of the call, waited for after 943 ms
+ok: round 12: 4 copies in 86 ms, each with the memory and the disk of the call, waited for after 917 ms
+ok: round 13: 4 copies in 90 ms, each with the memory and the disk of the call, waited for after 965 ms
+ok: round 14: 4 copies in 80 ms, each with the memory and the disk of the call, waited for after 937 ms
+ok: round 15: 4 copies in 102 ms, each with the memory and the disk of the call, waited for after 1036 ms
+ok: round 16: 4 copies in 77 ms, each with the memory and the disk of the call, waited for after 1904 ms
+ok: round 17: 4 copies in 76 ms, each with the memory and the disk of the call, waited for after 907 ms
+ok: round 18: 4 copies in 84 ms, each with the memory and the disk of the call, waited for after 1103 ms
+ok: round 19: 4 copies in 102 ms, each with the memory and the disk of the call, waited for after 977 ms
+ok: round 20: 4 copies in 89 ms, each with the memory and the disk of the call, waited for after 924 ms
+ok: after those, 4 of 5 asked for are let in, one more is refused, and all are killed
+ok: a fork bomb, mch_9dabc845d46020de2862, came to the 3 machines it was given and no more, and was ended whole in 205 ms
+ok: after the bomb, 4 of 5 asked for are let in, one more is refused, and all are killed
+fork-try: held
+killed 200 times so far, over 7 machines
 == mforkd ends at every place where it may leave something half done
-this is mch_965e3f30f9999f879ac1
-ok: round 1: 4 copies in 318 ms, each with the memory and the disk of the call, waited for after 1623 ms
-ok: the original's connection goes on, each of 4 copies is told within 0 ms that it has none and connects again, and each has random numbers of its own
+this is mch_fe26e61ea9a72c5659f4
+ok: round 1: 4 copies in 93 ms, each with the memory and the disk of the call, waited for after 940 ms
+ok: the original's connection goes on, each of 4 copies is told within 12 ms that it has none and connects again, and each has random numbers of its own
 mforkd is to end at "capture"
-ok: round 1: 4 copies in 952 ms, each with the memory and the disk of the call, waited for after 2089 ms
+ok: round 1: 4 copies in 262 ms, each with the memory and the disk of the call, waited for after 1053 ms
 mforkd is to end at "captured"
-ok: round 2: 4 copies in 554 ms, each with the memory and the disk of the call, waited for after 1831 ms
+ok: round 2: 4 copies in 155 ms, each with the memory and the disk of the call, waited for after 1118 ms
 mforkd is to end at "key"
-ok: round 3: 4 copies in 614 ms, each with the memory and the disk of the call, waited for after 1894 ms
+ok: round 3: 4 copies in 204 ms, each with the memory and the disk of the call, waited for after 1089 ms
 mforkd is to end at "disk"
-ok: round 4: 4 copies in 668 ms, each with the memory and the disk of the call, waited for after 2045 ms
+ok: round 4: 4 copies in 206 ms, each with the memory and the disk of the call, waited for after 1107 ms
 mforkd is to end at "machine"
-ok: round 5: 4 copies in 951 ms, each with the memory and the disk of the call, waited for after 2168 ms
+ok: round 5: 4 copies in 371 ms, each with the memory and the disk of the call, waited for after 1086 ms
 mforkd is to end at "made"
-ok: round 6: 4 copies in 1453 ms, each with the memory and the disk of the call, waited for after 1884 ms
+ok: round 6: 4 copies in 367 ms, each with the memory and the disk of the call, waited for after 1018 ms
 mforkd is to end at "done"
-ok: round 7: 4 copies in 1501 ms, each with the memory and the disk of the call, waited for after 1981 ms
+ok: round 7: 4 copies in 458 ms, each with the memory and the disk of the call, waited for after 1084 ms
 mforkd is to end at "used"
-ok: round 8: 4 copies in 357 ms, each with the memory and the disk of the call, waited for after 1906 ms
+ok: round 8: 4 copies in 99 ms, each with the memory and the disk of the call, waited for after 944 ms
 mforkd is to end at "revoked"
-ok: round 9: 4 copies in 375 ms, each with the memory and the disk of the call, waited for after 1886 ms
+ok: round 9: 4 copies in 114 ms, each with the memory and the disk of the call, waited for after 978 ms
 mforkd is to end at "stopped"
-ok: round 10: 4 copies in 284 ms, each with the memory and the disk of the call, waited for after 2172 ms
+ok: round 10: 4 copies in 139 ms, each with the memory and the disk of the call, waited for after 1088 ms
 mforkd is to end at "emptied"
-ok: round 11: 4 copies in 285 ms, each with the memory and the disk of the call, waited for after 1889 ms
+ok: round 11: 4 copies in 149 ms, each with the memory and the disk of the call, waited for after 1083 ms
 ok: after those, 4 of 5 asked for are let in, one more is refused, and all are killed
-ok: a fork bomb, mch_71837498b31a5d7a3e93, came to the 3 machines it was given and no more, and was ended whole in 287 ms
+ok: a fork bomb, mch_922a31b6c290ba03ee6f, came to the 3 machines it was given and no more, and was ended whole in 175 ms
 ok: after the bomb, 4 of 5 asked for are let in, one more is refused, and all are killed
 fork-try: held
 == the key of a fork bomb is revoked
 it came to 5 machines of 5
-Revoked the API key key_2425abfc81a3601b252f.
+Revoked the API key key_d58bb0f507bb873f8bb2.
 ok: none was made after that
 == mforkd with a key of its own limits, in place of the operator's
 warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
-this is mch_bb5e2678a83482c273c8
-ok: round 1: 4 copies in 233 ms, each with the memory and the disk of the call, waited for after 1340 ms
-ok: round 2: 4 copies in 244 ms, each with the memory and the disk of the call, waited for after 1562 ms
-ok: round 3: 4 copies in 222 ms, each with the memory and the disk of the call, waited for after 1373 ms
-ok: the original's connection goes on, each of 4 copies is told within 1 ms that it has none and connects again, and each has random numbers of its own
+this is mch_f62a53bdf707b8aae869
+ok: round 1: 4 copies in 92 ms, each with the memory and the disk of the call, waited for after 919 ms
+ok: round 2: 4 copies in 97 ms, each with the memory and the disk of the call, waited for after 869 ms
+ok: round 3: 4 copies in 84 ms, each with the memory and the disk of the call, waited for after 902 ms
+ok: the original's connection goes on, each of 4 copies is told within 0 ms that it has none and connects again, and each has random numbers of its own
 ok: after those, 4 of 5 asked for are let in, one more is refused, and all are killed
-ok: a fork bomb, mch_cfc2182bf3525c7fb7e3, came to the 3 machines it was given and no more, and was ended whole in 235 ms
+ok: a fork bomb, mch_7e0ee0ae577fa130a46e, came to the 3 machines it was given and no more, and was ended whole in 211 ms
 ok: after the bomb, 4 of 5 asked for are let in, one more is refused, and all are killed
 fork-try: held
 mfork: the machine this is asked for was made with no limited key this caller may act for
