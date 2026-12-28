@@ -22,8 +22,8 @@ pub use layout::{COMEBACK, GENERATION, Stretch, ram};
 pub use legacy::{AcpiTimer as Timer, Clock};
 pub use shown::{NotShown, Shown};
 pub use state::{
-    Host, Still, chips_early, msrs_carried, msrs_here, processor_as, restore_chips,
-    restore_processor, run_on, save_chips, save_processor, shown_here, shown_saved, still,
+    Host, Still, msrs_carried, msrs_here, processor_as, restore_chips, restore_processor, run_on,
+    save_chips, save_processor, shown_here, shown_saved, still,
 };
 
 pub const ARCHITECTURE: crate::proto::saved::Architecture =
@@ -83,12 +83,8 @@ pub fn watch(
     _presence: &crate::vm::processors::Presence,
     _memory: &GuestMemoryMmap,
     _vm: &Arc<VmFd>,
-    _now: bool,
 ) {
 }
-
-/// As arm64's: nothing is written into the machine's memory here.
-pub fn given(_presence: &crate::vm::processors::Presence, _memory: &GuestMemoryMmap) {}
 pub const PROCESSORS_FIRST: bool = false;
 /// A running machine is told of a device plugged in or taken away (ACPI).
 pub const PLUGS: bool = true;

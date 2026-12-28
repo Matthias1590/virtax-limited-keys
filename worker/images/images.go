@@ -20,7 +20,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"net"
 	"net/http"
 	neturl "net/url"
@@ -382,8 +381,7 @@ func virtax_images_resolve(image, username, password, reachText, architecture *C
 }
 
 //export virtax_images_from_image
-func virtax_images_from_image(image, digest, username, password, reachText, architecture *C.char, stallMillis, mostUnpacked C.uint64_t, write C.virtax_images_write, context unsafe.Pointer, size *C.uint64_t, saysJSON, reason **C.char) (code C.int) {
-	most := uint64(mostUnpacked)
+func virtax_images_from_image(image, digest, username, password, reachText, architecture *C.char, stallMillis C.uint64_t, write C.virtax_images_write, context unsafe.Pointer, size *C.uint64_t, saysJSON, reason **C.char) (code C.int) {
 	defer caught(func(why string) {
 		*reason = told(why)
 		code = unusable
@@ -407,7 +405,7 @@ func virtax_images_from_image(image, digest, username, password, reachText, arch
 	if err != nil {
 		return into.failed(stalling.why(err), reason)
 	}
-	files, found, err := extracted(img, int64(min(most, math.MaxInt64)))
+	files, found, err := extracted(img)
 	if err != nil {
 		return into.failed(stalling.why(err), reason)
 	}
@@ -416,9 +414,6 @@ func virtax_images_from_image(image, digest, username, password, reachText, arch
 	if err := fileSystem(from, into); err != nil {
 		if from.err != nil && !into.refused {
 			err = from.err
-		}
-		if past := found.beyond(); past != nil && !into.refused {
-			err = past
 		}
 		return into.failed(stalling.why(err), reason)
 	}
@@ -455,7 +450,7 @@ func virtax_images_files(image, digest, username, password, reachText, architect
 	if err != nil {
 		return into.failed(stalling.why(err), reason)
 	}
-	files, found, err := extracted(img, 0)
+	files, found, err := extracted(img)
 	if err != nil {
 		return into.failed(stalling.why(err), reason)
 	}

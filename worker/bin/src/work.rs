@@ -547,64 +547,12 @@ impl Served {
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Held(BTreeMap<MachineId, HeldMachine>);
 
-/// Where the names allotted to the nets' devices on this worker are kept,
-/// beside its record of what it holds.
-fn taps_path(held: &Path) -> PathBuf {
-    held.with_file_name("taps.json")
-}
-
-/// The device a build before made for a net of a machine this worker holds,
-/// under the name it gave it then, is that net's own: so a machine running
-/// through an upgrade keeps it. Only a name this worker's record lists for
-/// that very machine is taken so.
-fn adopt_taps(
-    held: &Held,
-    state: &crate::state::State,
-    taps: &crate::taps::Taps,
-    there: crate::taps::There<'_>,
-) {
-    for id in held.0.keys() {
-        if let Some(machine) = state.machines.get(id) {
-            adopt_nets(
-                held,
-                id,
-                machine.shape.nets.iter().map(|net| &net.name.0),
-                taps,
-                there,
-            );
-        }
-    }
-}
-
-/// As [`adopt_taps`], for the nets `nets` of machine `id`: as when a vmm
-/// found running at the worker's start says which nets its machine has.
-fn adopt_nets<'a>(
-    held: &Held,
-    id: &MachineId,
-    nets: impl Iterator<Item = &'a String>,
-    taps: &crate::taps::Taps,
-    there: crate::taps::There<'_>,
-) {
-    let Some(entry) = held.0.get(id) else {
-        return;
-    };
-    for net in nets {
-        if let Err(error) = taps.allot(&id.0, net, &entry.taps, there) {
-            tracing::warn!(%id, %net, "{error:#}");
-        }
-    }
-}
-
-#[cfg(test)]
-#[path = "work/adopt_tests.rs"]
-mod adopt_tests;
-
 /// The nets of `wanted` with their taps under `taps`, addresses and scopes:
 /// what a move, a going back and a redirect carry for each net. A net whose
 /// scope names no routed network is left out, and said: it is never moved
 /// or pointed anywhere under a scope guessed for it.
 pub(crate) fn nets_with_scopes(
-    taps: &crate::taps::Taps,
+    taps: &str,
     id: &MachineId,
     wanted: &Machine,
 ) -> Vec<(String, std::net::Ipv4Addr, virtax_network::Scope)> {
@@ -1156,9 +1104,6 @@ struct Shared<C, P> {
     in_background: Mutex<BTreeSet<Background>>,
     /// When the host's outside table was last looked at.
     outside_looked: Mutex<Option<Instant>>,
-    /// When the connections machines opened from published ports were last
-    /// looked at for those gone by the host's own measure.
-    own_swept: Mutex<Option<Instant>>,
     /// Whether the last look could not read the table back: said once,
     /// until a look reads it again.
     outside_unread: AtomicBool,
@@ -2189,54 +2134,6 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         }
     }
 
-    /// Lets go, once a minute at most and with no lock on the network, of
-    /// the connections machines opened from published ports that are gone
-    /// by the host's own measure ([`virtax_network::sweep_own_openings`]):
-    /// a full record takes most of a second to walk. First, once after the
-    /// load that made the record, it takes in what the record of openings
-    /// has of the machines' own (an upgrade), with no lock either.
-    fn sweep_own_openings(&self) {
-        let (Some(network), Some((_, pins))) = (&self.parts.network, &self.to_forget) else {
-            return;
-        };
-        let seeding = network
-            .lock()
-            .expect("the network is not poisoned")
-            .own_seeding_due();
-        if seeding {
-            let began = Instant::now();
-            match virtax_network::seed_own_openings(pins) {
-                Ok(taken) => tracing::info!(
-                    taken,
-                    took_ms = began.elapsed().as_millis(),
-                    "connections machines opened from published ports before this build are kept as their own"
-                ),
-                Err(error) => tracing::warn!(
-                    "the connections machines opened from published ports before this build are not taken in: {error:#}"
-                ),
-            }
-        }
-        {
-            let mut swept = lock(&self.own_swept);
-            if swept.is_some_and(|at| at.elapsed() < OWN_SWEPT_EVERY) {
-                return;
-            }
-            *swept = Some(Instant::now());
-        }
-        let began = Instant::now();
-        match virtax_network::sweep_own_openings(pins, &virtax_network::OwnBounds::of_this_host()) {
-            Ok(0) => {}
-            Ok(gone) => tracing::info!(
-                gone,
-                took_ms = began.elapsed().as_millis(),
-                "connections machines opened from published ports, gone by the host's own measure, are let go"
-            ),
-            Err(error) => tracing::warn!(
-                "the connections machines opened from published ports are not looked at: tried again in a minute: {error:#}"
-            ),
-        }
-    }
-
     /// Compares the host with what the network last applied, and reads the
     /// host's outside table back, at most every [`OUTSIDE_LOOKED_EVERY`]: what the worker wrote is taken under the
     /// network's lock, the host is asked with no lock held, and the lock is
@@ -2523,13 +2420,8 @@ enum Background {
     GiveUpUnused,
     SweepLeftOver,
     ForgetConnections,
-    SweepOwnOpenings,
     LookAtTheHost,
 }
-
-/// How often the connections machines opened from published ports are
-/// looked at for those gone: the walk reads every one of them.
-const OWN_SWEPT_EVERY: Duration = Duration::from_secs(60);
 
 /// How often the host's outside table is read back: what something else on
 /// the host wiped is written again within this, at the cost of one nft run.
@@ -3834,20 +3726,6 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let held_path = parts.paths.held.clone();
         let kept_deleting = deleting::kept(&deleting::path(&parts.paths.held))?;
         let mut held = Held::load(&parts.paths.held)?;
-        parts
-            .paths
-            .taps
-            .table()
-            .keep_at(&taps_path(&parts.paths.held), Arc::new(durable::Disk))?;
-        let there = |tap: &str| parts.processes.has_tap(tap);
-        adopt_taps(&held, &parts.cluster.state(), &parts.paths.taps, &there);
-        let released = parts.paths.taps.table().release_unheld(
-            |machine| held.0.contains_key(&MachineId::from(machine)),
-            &there,
-        );
-        if let Err(error) = released {
-            tracing::warn!("{error:#}");
-        }
         let took_up = held.take_up(parts.memory.as_ref());
         parts.link.heard.keep_left(held.left());
         let rests = kept_rests(&rests_path(&parts.paths.held), STILL_AT_MOST_KEPT);
@@ -3885,7 +3763,6 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 using: Mutex::default(),
                 in_background: Mutex::default(),
                 outside_looked: Mutex::default(),
-                own_swept: Mutex::default(),
                 outside_unread: AtomicBool::new(false),
                 routed: Mutex::default(),
                 speaker: None,
@@ -4841,17 +4718,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                                     .expect("the network is not poisoned")
                                     .untap(&tap)
                             });
-                            match untapped {
-                                Ok(()) => self.shared.parts.paths.taps.release(&tap),
-                                Err(error) => {
-                                    tracing::warn!(%id, %tap, "the tap of the vmm built ahead stays: {error:#}");
-                                }
+                            if let Err(error) = untapped {
+                                tracing::warn!(%id, %tap, "the tap of the vmm built ahead stays: {error:#}");
                             }
                         }
-                        None => {
-                            self.shared.parts.processes.remove_tap(&tap);
-                            self.shared.parts.paths.taps.release(&tap);
-                        }
+                        None => self.shared.parts.processes.remove_tap(&tap),
                     }
                 }
             }
@@ -4860,16 +4731,6 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 self.found.insert(id.clone());
                 if let Some(found) = &mut self.found_running {
                     found.push((id.clone(), has.nets.clone()));
-                }
-                {
-                    let held = lock(&self.shared.held);
-                    adopt_nets(
-                        &held,
-                        &id,
-                        has.nets.iter().map(|net| &net.name.0),
-                        &self.shared.parts.paths.taps,
-                        &|tap| self.shared.parts.processes.has_tap(tap),
-                    );
                 }
                 runs::found(&self.shared.runs, &id, phase == Phase::Running);
                 run_freely(&mut orders, &id, &self.shared.maybe_slowed).await;
@@ -5563,8 +5424,6 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         self.route();
         self.shared
             .in_the_background(Background::ForgetConnections, Shared::forget_connections);
-        self.shared
-            .in_the_background(Background::SweepOwnOpenings, Shared::sweep_own_openings);
         if ticked {
             self.shared
                 .in_the_background(Background::LookAtTheHost, Shared::look_at_the_host);
@@ -9318,21 +9177,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         }
         let mut nets = Vec::new();
         let mut tap_indexes = BTreeMap::new();
-        let listed = lock(&self.held)
-            .0
-            .get(id)
-            .map(|entry| entry.taps.clone())
-            .unwrap_or_default();
         for net in &machine.shape.nets {
-            // The device made here for the net is the one allotted to it,
-            // which every later look at the net finds.
-            let tap = self
-                .parts
-                .paths
-                .taps
-                .allot(&id.0, &net.name.0, &listed, &|tap| {
-                    self.parts.processes.has_tap(tap)
-                })?;
+            let tap = crate::vmm::tap_name(&self.parts.paths.taps, &id.0, &net.name.0);
             let address: std::net::Ipv4Addr = net
                 .address
                 .parse()
@@ -9602,15 +9448,11 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                             tracing::warn!(%id, %address, "the net is not sent back: {error:#}");
                         }
                     }
-                    match tap.parse().and_then(|tap| network.untap(&tap)) {
-                        Ok(()) => self.parts.paths.taps.release(tap),
-                        Err(error) => tracing::warn!(%tap, "the tap stays: {error:#}"),
+                    if let Err(error) = tap.parse().and_then(|tap| network.untap(&tap)) {
+                        tracing::warn!(%tap, "the tap stays: {error:#}");
                     }
                 }
-                None => {
-                    self.parts.processes.remove_tap(tap);
-                    self.parts.paths.taps.release(tap);
-                }
+                None => self.parts.processes.remove_tap(tap),
             }
         }
         tracing::info!(%id, from = %expected.from, "a machine that was on its way here is not coming");
@@ -9845,24 +9687,6 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                     .await?;
                 for (tap, _, _) in self.nets_of(id, wanted) {
                     self.untap(&tap);
-                }
-            }
-            // A vmm that holds the machine and never started it (no boot of
-            // it): a start this worker did not finish before it stopped, the
-            // vmm left as it was. Nothing of the machine stopped: it is wanted
-            // running and is started again; the vmm is ended, the disks kept.
-            (Some(Phase::Stopped | Phase::Hibernated), Phase::Running | Phase::Paused)
-                if self
-                    .running
-                    .as_ref()
-                    .is_some_and(|running| running.boots == 0) =>
-            {
-                tracing::info!(%id, "the vmm here holds the machine for a start that did not finish: it is ended, and the machine is started again; nothing of it is reported stopped");
-                // One that cannot be ended stays this machine's
-                // (give_up_machine keeps it): the next pass comes here again.
-                if let Err(error) = self.give_up_machine(id, Leaving::Stays, VmmLog::Kept).await {
-                    tracing::warn!(%id, "the vmm left by a start that did not finish is not ended yet: it is ended at a later pass, and the machine started then: {error:#}");
-                    return Err(error);
                 }
             }
             (Some(Phase::Stopped | Phase::Hibernated), _) => {

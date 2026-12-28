@@ -49,61 +49,22 @@ pub fn window() -> Option<Window> {
 
 pub use crate::system::Raw;
 
-/// How long a read of standard input that would block waits before it is
-/// tried again: an input that would block has not ended.
-const WOULD_BLOCK_AGAIN: std::time::Duration = std::time::Duration::from_millis(10);
-
-/// Reads standard input on a thread of its own, giving `each` what it reads
-/// until `each` says no more: its pieces as they come, then its end (`None`),
-/// or what kept it from being read. A read that would block, as one of a
-/// non-blocking pipe between pieces, is waited out, never taken for the end;
-/// one cut by a signal is tried again.
-fn reading(mut each: impl FnMut(Option<std::io::Result<Vec<u8>>>) -> bool + Send + 'static) {
+pub fn stdin() -> mpsc::Receiver<Vec<u8>> {
+    let (sender, receiver) = mpsc::channel(16);
     std::thread::spawn(move || {
         let mut stdin = std::io::stdin();
         let mut buffer = vec![0; CHUNK];
         loop {
             match stdin.read(&mut buffer) {
-                Ok(0) => {
-                    each(None);
-                    break;
-                }
+                Ok(0) | Err(_) => break,
                 Ok(read) => {
-                    if !each(Some(Ok(buffer.get(..read).unwrap_or_default().to_vec()))) {
+                    let chunk = buffer.get(..read).unwrap_or_default().to_vec();
+                    if sender.blocking_send(chunk).is_err() {
                         break;
                     }
                 }
-                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
-                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                    std::thread::sleep(WOULD_BLOCK_AGAIN);
-                }
-                Err(error) => {
-                    each(Some(Err(error)));
-                    break;
-                }
             }
         }
-    });
-}
-
-/// Standard input as keys and input to a command: its pieces, then its end,
-/// which an input that cannot be read is taken for.
-pub fn stdin() -> mpsc::Receiver<Vec<u8>> {
-    let (sender, receiver) = mpsc::channel(16);
-    reading(move |read| match read {
-        Some(Ok(chunk)) => sender.blocking_send(chunk).is_ok(),
-        Some(Err(_)) | None => false,
-    });
-    receiver
-}
-
-/// Standard input as the whole of what is sent: its pieces, then the channel
-/// closed at its end, or what kept it from being read, which is never its end.
-pub fn stdin_whole() -> mpsc::Receiver<std::io::Result<Vec<u8>>> {
-    let (sender, receiver) = mpsc::channel(16);
-    reading(move |read| match read {
-        Some(read) => sender.blocking_send(read).is_ok(),
-        None => false,
     });
     receiver
 }

@@ -32,7 +32,6 @@ unsafe extern "C" {
         reach: *const c_char,
         architecture: *const c_char,
         stall_millis: u64,
-        most_unpacked: u64,
         write: Write,
         context: *mut c_void,
         size: *mut u64,
@@ -245,38 +244,15 @@ pub(crate) fn resolve(
     }
 }
 
-/// How long [`from_image`] waits for the registry when nothing comes, and
-/// what the image's layers may unpack to in all.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Bounds {
-    pub(crate) stall: std::time::Duration,
-    pub(crate) unpacked: Unpacked,
-}
-
-/// What an image's layers may unpack to in all, for [`from_image`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Unpacked {
-    /// As much as they hold.
-    Whole,
-    /// At most so many bytes: past them the call fails, saying so.
-    AtMost(u64),
-}
-
 pub(crate) fn from_image(
     image: &str,
     digest: &str,
     credentials: Option<&Credentials>,
     reach: &str,
     architecture: Architecture,
-    bounds: Bounds,
+    stall: std::time::Duration,
     sink: &mut dyn Sink,
 ) -> Outcome {
-    let Bounds { stall, unpacked } = bounds;
-    // Go takes 0 for no bound: a bound of 0 bytes is one byte.
-    let most = match unpacked {
-        Unpacked::Whole => 0,
-        Unpacked::AtMost(most) => most.max(1),
-    };
     let (username, password) = secret(credentials);
     let [image, digest, username, password, reach, architecture] = match words([
         ("the image's name", image),
@@ -301,7 +277,6 @@ pub(crate) fn from_image(
                 reach.as_ptr(),
                 architecture.as_ptr(),
                 millis(stall),
-                most,
                 write,
                 context,
                 &raw mut out.bytes,

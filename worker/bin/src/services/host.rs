@@ -28,24 +28,11 @@ pub const WORKER_SOCKET: &str = "worker.sock";
 /// The directory, the worker's own and of the service's group, that holds the
 /// socket the worker answers the service on.
 const HOSTED: &str = "hosted";
-/// The service's own directory to keep things in, beside its files: made
-/// once, never filled, replaced or gone into by the worker, removed only
-/// with the service.
-const DATA: &str = "data";
-/// The variable in which the worker tells a host service where `DATA` is.
-const DATA_VARIABLE: &str = "VIRTAX_DATA";
 /// The worker's own directory, 0700 from the moment it is made, in which a
 /// new image's files are unpacked (as `MAKING/files`) and given to the
 /// service's user before they are renamed into place: no one else can reach
 /// any of them while that goes on, whatever modes the image gives them.
 const MAKING: &str = ".files.making";
-/// Where the files an image change replaces are set aside, the worker's
-/// name, before the new ones are renamed in and they are removed: files/
-/// is always one image's whole files, or not there.
-const REPLACED: &str = ".files.replaced";
-/// The names a removal of the worker's moves directories it found too deep
-/// up under, in the tree's top.
-const REMOVING: &str = ".virtax-removing.";
 const PATH: &str = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 const WATCH: Duration = Duration::from_secs(1);
 const FIRST_PAUSE: Duration = Duration::from_secs(1);
@@ -61,8 +48,7 @@ const RECHECK: Duration = Duration::from_secs(5);
 const STARTED: &str = ".started";
 const KEY: &str = ".key";
 
-/// The user a host service runs as, which owns the service's files and its
-/// directory to keep things in alone.
+/// The user a host service runs as, which owns the service's files alone.
 pub trait Users: Send + Sync + 'static {
     /// The user and group of `service`, made when they are not there yet;
     /// `None` runs it as the worker's own user.
@@ -148,10 +134,6 @@ impl Place {
         self.directory.join(FILES)
     }
 
-    fn data(&self) -> PathBuf {
-        self.directory.join(DATA)
-    }
-
     fn socket(&self) -> PathBuf {
         self.directory.join(HOSTED).join(WORKER_SOCKET)
     }
@@ -160,14 +142,12 @@ impl Place {
 /// The service's directory brought to what only the worker may change: the
 /// directory itself, its config, its log, its socket's directory and what
 /// the worker keeps there are the worker's own; the service's user owns its
-/// files and its directory to keep things in alone, the latter made once and
-/// never gone into. A directory of a layout before, given whole to that user, is
+/// files alone. A directory of a layout before, given whole to that user, is
 /// taken back by the directory itself first, so that from then on no name
 /// in it can change but by the worker, whatever that user's process does;
 /// then each name the worker keeps there is taken back by the file itself,
 /// or removed when it is anything else.
-fn layout(place: &Place, user: Option<(u32, u32)>) -> anyhow::Result<Held> {
-    let group = group_of(user);
+fn layout(place: &Place, group: u32) -> anyhow::Result<Held> {
     match fs::DirBuilder::new()
         .recursive(true)
         .mode(0o755)
@@ -200,40 +180,7 @@ fn layout(place: &Place, user: Option<(u32, u32)>) -> anyhow::Result<Held> {
     {
         directory.remove(MAKING)?;
     }
-    // What a removal cut short moved up here, as the directory of a service
-    // dropped and listed again before it was removed whole, goes now.
-    for name in directory.names()? {
-        if name.to_str().is_some_and(|name| name.starts_with(REMOVING))
-            && let Err(error) = directory.remove_tree(&name)
-        {
-            tracing::warn!(
-                directory = %place.directory.display(),
-                "what a removal cut short left is removed at the next start: {error:#}"
-            );
-        }
-    }
-    // A stop between the two renames of an image change leaves the files
-    // before set aside and none in place, and DIGEST and SAYS still theirs:
-    // they are put back before anything is fetched.
-    if directory.found_at(FILES.as_ref())?.is_none()
-        && directory
-            .found_at(REPLACED.as_ref())?
-            .is_some_and(|found| found.is_dir())
-    {
-        durable::rename_kept(
-            &durable::Disk,
-            &place.directory.join(REPLACED),
-            &place.files(),
-        )
-        .context("the files set aside cannot be put back")?;
-        tracing::info!(
-            directory = %place.directory.display(),
-            "a host service's files set aside by an image change cut short are put back"
-        );
-    }
     directory.own_directory(HOSTED, 0o750, group)?;
-    let (uid, gid) = user.unwrap_or((uid, gid));
-    directory.users_directory(DATA, uid, gid)?;
     Ok(directory)
 }
 
@@ -447,15 +394,14 @@ impl Hosts {
         for (_, record) in unlisted(&self.pids.join(STARTED)) {
             let _ = fs::remove_file(record);
         }
-        for (name, _) in unlisted(&self.root) {
-            let removed = Held::open(&self.root).and_then(|root| root.remove_tree(name.as_ref()));
-            match removed {
+        for (name, directory) in unlisted(&self.root) {
+            match fs::remove_dir_all(&directory) {
                 Ok(()) => tracing::info!(
                     service = name,
                     "the directory of a host service the configuration no longer lists is removed"
                 ),
                 Err(error) => {
-                    tracing::warn!(service = name, "its directory cannot be removed: {error:#}");
+                    tracing::warn!(service = name, "its directory cannot be removed: {error}");
                 }
             }
         }
@@ -559,7 +505,7 @@ impl Hosts {
                 let (hosts, service) = (Arc::clone(&self), service.clone());
                 tokio::task::spawn_blocking(move || -> anyhow::Result<()> {
                     let user = hosts.users.user(service.name.as_str())?;
-                    layout(&hosts.place(&service), user).map(drop)
+                    layout(&hosts.place(&service), group_of(user)).map(drop)
                 })
                 .await
             };
@@ -674,7 +620,7 @@ impl Hosts {
         let place = self.place(service);
         let user = self.users.user(name)?;
         let group = group_of(user);
-        let directory = layout(&place, user)?;
+        let directory = layout(&place, group)?;
         private_directory(&self.pids)?;
         private_directory(&self.pids.join(STARTED))?;
         let mut replacing = None;
@@ -765,7 +711,6 @@ impl Hosts {
             .env("PATH", PATH)
             .envs(variables)
             .env(virtax_cluster::configuration::NODE_VARIABLE, &self.node)
-            .env(DATA_VARIABLE, place.data())
             .stdin(Stdio::null())
             .stdout(log.try_clone()?)
             .stderr(log)
@@ -1035,9 +980,9 @@ fn keep_files(
         (Err(error), None) => return Err(error),
     };
     let aside = place.directory.join(MAKING);
-    let directory = Held::open(&place.directory)?;
-    directory.remove_tree(MAKING.as_ref())?;
-    set_aside_what_was_replaced(&directory, service)?;
+    if aside.exists() {
+        fs::remove_dir_all(&aside)?;
+    }
     // 0700 from the moment it is made: the umask can only take from it.
     fs::DirBuilder::new().mode(0o700).create(&aside)?;
     let making = aside.join(FILES);
@@ -1067,17 +1012,10 @@ fn keep_files(
         made.give(uid, gid)?;
     }
     durable::sync_tree(steps, &making)?;
-    let replaced = place.directory.join(REPLACED);
-    if directory.found_at(FILES.as_ref())?.is_some() {
-        durable::rename_kept(steps, &files, &replaced)?;
+    if files.exists() {
+        fs::remove_dir_all(&files)?;
     }
     durable::rename_kept(steps, &making, &files)?;
-    if let Err(error) = directory.remove_tree(REPLACED.as_ref()) {
-        tracing::warn!(service = %service.name, "the files replaced are removed at the next image change: {error:#}");
-        // At once out of the name, which means only "set aside between the
-        // two renames": what is left of an older image is never put back.
-        directory.move_aside(REPLACED.as_ref(), REPLACED)?;
-    }
     // Empty now; one left by a stop here is removed at the next unpack.
     let _ = fs::remove_dir(&aside);
     durable::replace(
@@ -1111,27 +1049,6 @@ fn config_text(service: &HostService) -> String {
 }
 
 /// The whole command line of `service`: its own, then the worker's.
-/// Removes what earlier image changes set aside and could not remove, as
-/// much as can be: each `.files.replaced` and `.files.replaced.N`. What is
-/// still in the way of this change's own setting aside is moved under a
-/// fresh `.files.replaced.N`, so that no tree that cannot be removed ever
-/// stops an image change.
-fn set_aside_what_was_replaced(directory: &Held, service: &HostService) -> anyhow::Result<()> {
-    for name in directory.names()? {
-        let Some(text) = name.to_str() else { continue };
-        if text != REPLACED && !text.starts_with(&format!("{REPLACED}.")) {
-            continue;
-        }
-        if let Err(error) = directory.remove_tree(&name) {
-            tracing::warn!(service = %service.name, "the files an image change replaced are not removed yet: {error:#}");
-        }
-    }
-    if directory.found_at(REPLACED.as_ref())?.is_some() {
-        directory.move_aside(REPLACED.as_ref(), REPLACED)?;
-    }
-    Ok(())
-}
-
 fn command_line(service: &HostService, says: &Says, place: &Place) -> Vec<String> {
     let mut line = argv(service, says);
     line.extend([

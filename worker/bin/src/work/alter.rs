@@ -458,21 +458,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
     }
 
     pub(super) fn tap(&mut self, id: &MachineId, net: &Net) -> anyhow::Result<String> {
-        // Its own device, never another net's: the one allotted to it, or
-        // one allotted now. One made for it before, under a name of its own
-        // the record lists for this machine, is taken as its own.
-        let listed = lock(&self.held)
-            .0
-            .get(id)
-            .map(|entry| entry.taps.clone())
-            .unwrap_or_default();
-        let tap = self
-            .parts
-            .paths
-            .taps
-            .allot(&id.0, &net.name.0, &listed, &|tap| {
-                self.parts.processes.has_tap(tap)
-            })?;
+        let tap = crate::vmm::tap_name(&self.parts.paths.taps, &id.0, &net.name.0);
         // A tap the record lists is not taken as there: the record outlives
         // a host's restart, which takes every tap with it, and a vmm that
         // opens a tap that is not there makes a bare one, down.
@@ -514,14 +500,6 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
     }
 
     pub(super) fn untap(&self, tap: &str) {
-        let untapped = self.untap_device(tap);
-        if untapped {
-            self.parts.paths.taps.release(tap);
-        }
-    }
-
-    /// Takes the device `tap` away: whether it is gone.
-    fn untap_device(&self, tap: &str) -> bool {
         match &self.parts.network {
             Some(network) => {
                 let untapped = tap.parse().and_then(|tap| {
@@ -530,18 +508,11 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                         .expect("the network is not poisoned")
                         .untap(&tap)
                 });
-                match untapped {
-                    Ok(()) => true,
-                    Err(error) => {
-                        tracing::warn!(%tap, "the tap stays: {error:#}");
-                        false
-                    }
+                if let Err(error) = untapped {
+                    tracing::warn!(%tap, "the tap stays: {error:#}");
                 }
             }
-            None => {
-                self.parts.processes.remove_tap(tap);
-                true
-            }
+            None => self.parts.processes.remove_tap(tap),
         }
     }
 

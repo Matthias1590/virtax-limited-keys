@@ -560,28 +560,3 @@ async fn a_switch_undone_gives_back_no_place_of_the_live_layer_it_writes_again()
     assert_eq!(asked_back(name), 1, "the machine is brought back");
     assert!(!handed.gave_back, "a place of the live layer is given back");
 }
-
-/// A machine whose move is undone is pointed back at the device this worker
-/// made for its net and gave it, the one its vmm opened: no other is made
-/// for it, and none is named for it but that one.
-#[tokio::test(flavor = "multi_thread")]
-async fn a_machine_whose_move_is_undone_is_pointed_back_at_its_own_device() {
-    let name = "prepared-never-runs-forgot-always-back-net";
-    let handed = hand_over_ending(name, Some(built()), "worker-0").await;
-    assert_eq!(asked_back(name), 1, "brought back");
-    let (taps, made) = &handed.taps;
-    let own: Vec<&String> = taps.iter().filter(|tap| tap.starts_with("vx")).collect();
-    let [own] = own.as_slice() else {
-        panic!("one device of its own on worker-0: {taps:?}");
-    };
-    assert_eq!(*made, 1, "made once, at its start: {taps:?}");
-    let pointed = crate::work::redirect::flips::tapped("worker-0", name);
-    assert!(
-        !pointed.is_empty(),
-        "its address is pointed back here as it comes back"
-    );
-    assert!(
-        pointed.iter().all(|tap| tap == *own),
-        "and only ever at its own device {own}: {pointed:?}"
-    );
-}

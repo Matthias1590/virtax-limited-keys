@@ -15,7 +15,7 @@ use virtax_storage::vhost::Room;
 
 use crate::{
     Credentials, EmptyError, FinishError, ImageDigest, ImageError, ImageName, ImageSays, Public,
-    Reach, Sink, UrlError, convert_at_most, empty, finish, from_url,
+    Reach, Sink, UrlError, convert_for, empty, finish, from_url,
 };
 
 #[derive(Clone, PartialEq, Eq)]
@@ -36,13 +36,6 @@ pub enum Source {
         url: String,
     },
 }
-
-/// How many times its size a disk's image may unpack to in all: every byte
-/// of its layers read, decompressed and held to their diff ids, written or
-/// not (what lies past a tar's end, files whited out after). Past it the
-/// disk fails, saying so: a layer that unpacks for ever holds no worker's
-/// image making.
-pub const UNPACKED_MOST_TIMES: u64 = 16;
 
 /// A URL said without its query, which may carry a secret.
 impl std::fmt::Debug for Source {
@@ -206,10 +199,19 @@ pub fn make(
         hooks: Arc::clone(&hooks),
     });
     let _made_here = MadeHere::begin(layer);
-    // The pools are this program's, shared by every make at once: the holder
-    // put on them answers for every layer being made on this node, so that a
-    // make's put refused while another make goes on is answered as its own.
-    // It is put before the engine, which puts none of its own.
+    let engine = Arc::new(Engine::new(EngineConfig {
+        node: making.node.clone(),
+        local: scratch.path().join("engine"),
+        pools: making.pools.clone(),
+        chunk: engine::CHUNK,
+        segment: engine::SEGMENT,
+        cluster: Arc::clone(&cluster) as Arc<dyn engine::Cluster>,
+        pieces: engine::PIECES,
+    })?);
+    // The pools are this program's, shared by every make at once, and each
+    // engine made puts its own holder on them: the one put here answers for
+    // every layer being made on this node, so that a make's put refused
+    // after another make began is answered as its own.
     for (name, pool) in making.pools {
         let (cluster, node, name) = (Arc::clone(&cluster), making.node.clone(), name.clone());
         pool.held_by(Arc::new(move |at| {
@@ -222,15 +224,6 @@ pub fn make(
             )
         }));
     }
-    let engine = Arc::new(Engine::new_over_held_pools(EngineConfig {
-        node: making.node.clone(),
-        local: scratch.path().join("engine"),
-        pools: making.pools.clone(),
-        chunk: engine::CHUNK,
-        segment: engine::SEGMENT,
-        cluster: Arc::clone(&cluster) as Arc<dyn engine::Cluster>,
-        pieces: engine::PIECES,
-    })?);
     let watching = ended_when_not_wanted(&engine, &hooks);
     let imported = engine.import(layer, &path);
     let watched = watching.done();
@@ -482,13 +475,12 @@ fn write(
             architecture,
         } => {
             let reach = Reach::Public(public.clone());
-            let converted = convert_at_most(
+            let converted = convert_for(
                 image,
                 digest,
                 credentials.as_ref(),
                 &reach,
                 *architecture,
-                size.saturating_mul(UNPACKED_MOST_TIMES),
                 &mut kept,
             )?;
             drop(kept);
@@ -536,10 +528,10 @@ static MADE_HERE: std::sync::Mutex<std::collections::BTreeMap<LayerName, usize>>
     std::sync::Mutex::new(std::collections::BTreeMap::new());
 
 /// A layer marked as being made here while its make goes on.
-pub(crate) struct MadeHere(LayerName);
+struct MadeHere(LayerName);
 
 impl MadeHere {
-    pub(crate) fn begin(layer: &LayerName) -> Self {
+    fn begin(layer: &LayerName) -> Self {
         MADE_HERE
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)

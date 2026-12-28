@@ -5421,7 +5421,6 @@ dependencies = [
  "virtax-cluster-proto",
  "virtax-control-api",
  "virtax-machine",
- "virtax-program",
 ]
 
 [[package]]
@@ -5659,7 +5658,6 @@ dependencies = [
  "bytes",
  "clap",
  "ed25519-dalek 3.0.0",
- "fjall",
  "flate2",
  "getrandom 0.4.3",
  "hickory-proto",
@@ -5788,10 +5786,6 @@ dependencies = [
  "virtax-network-maps",
  "virtax-program",
 ]
-
-[[package]]
-name = "virtax-forward-path"
-version = "0.0.0"
 
 [[package]]
 name = "virtax-guest-module"
@@ -5952,7 +5946,6 @@ dependencies = [
  "sha2 0.11.1",
  "tempfile",
  "tokio",
- "tokio-stream",
  "toml",
  "tonic",
  "tracing",
@@ -5960,7 +5953,6 @@ dependencies = [
  "virtax-cluster",
  "virtax-control-api",
  "virtax-fabric-endpoint",
- "virtax-forward-path",
  "virtax-license",
  "virtax-program",
  "windows-sys 0.61.2",
@@ -6002,7 +5994,6 @@ dependencies = [
  "thiserror",
  "tracing",
  "virtax-fabric-maps",
- "virtax-forward-path",
  "virtax-network-maps",
 ]
 

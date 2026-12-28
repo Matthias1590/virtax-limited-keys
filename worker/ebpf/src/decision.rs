@@ -29,7 +29,6 @@ pub enum Reason {
     NoNames = reason::NO_NAMES,
     NotAnAnswer = reason::NOT_AN_ANSWER,
     NotHandedAcross = reason::NOT_HANDED_ACROSS,
-    NotOpened = reason::NOT_OPENED,
 }
 
 pub enum Decision {

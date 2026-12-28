@@ -327,9 +327,6 @@ pub(super) struct Handed {
     pub(super) held: PathBuf,
     /// How many times worker-0's vmms were ordered to pause their machines.
     pub(super) pauses: usize,
-    /// The taps worker-0 made and has, once the move ended, and how many it
-    /// made in all.
-    pub(super) taps: (Vec<String>, usize),
 }
 
 /// What worker-0 kept of a machine that moved and was not run.
@@ -997,12 +994,6 @@ pub(super) async fn hand_over_shaped(
         held: directory.path().join("held.json"),
         pauses,
         gave_back,
-        taps: (
-            processes.taps.lock().unwrap().iter().cloned().collect(),
-            processes
-                .taps_made
-                .load(std::sync::atomic::Ordering::Relaxed),
-        ),
     }
 }
 

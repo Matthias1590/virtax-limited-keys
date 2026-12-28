@@ -9,19 +9,55 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 defaults:
   run:
     shell: bash
 
 jobs:
-  probe:
+  released:
+    if: github.ref == 'refs/heads/run/released'
     runs-on: ubuntu-26.04
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
-      - name: What this machine is
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: real/up
+      - name: One machine
         run: |
-          uname -r; nproc; free -g | head -2; df -h / /mnt 2>/dev/null
-          ls -l /dev/kvm; id
-          grep -m1 'model name' /proc/cpuinfo
-          grep -c -E 'vmx|svm' /proc/cpuinfo || true
-          ldd --version | head -1
+          . ~/virtax-real/env
+          vx --help; vx version; vx node list
+          vx machine create --help || true
+          vx machine --help || true
+          vx disk --help || true
+          vx key --help || true
+      - if: failure()
+        run: sudo journalctl -u 'virtax-*' --no-pager | tail -80
+
+  build:
+    if: github.ref != 'refs/heads/run/released'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    env:
+      VIRTAX_RELEASE: 0.1.25
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: ./setup --release --without-go-modules
+      - run: cd worker/images && go mod download
+      - uses: actions/cache@v5
+        with:
+          path: target
+          key: target-${{ github.sha }}
+          restore-keys: target-
+      - name: Build
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH" CARGO_INCREMENTAL=0
+          find . -path ./target -prune -o -type f -print0 | xargs -0 touch -d 2026-01-01
+          time cargo build --release --locked -p virtax-control -p virtax-worker -p virtax-cli
+          mkdir ours && cp target/release/{virtax-control,virtax-worker,vx} ours/ && ls -lh ours && df -h /
+      - uses: actions/upload-artifact@v7
+        with: { name: ours, path: ours, compression-level: 1 }

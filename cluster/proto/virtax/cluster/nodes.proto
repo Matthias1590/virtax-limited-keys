@@ -27,17 +27,6 @@ service Nodes {
   // heard it since it began to lead: asked by a control node that does not
   // lead, to answer with. Never agreed.
   rpc Seen(SeenRequest) returns (SeenAnswer);
-  // How far the cluster has agreed, as the leader knows it while it is sure
-  // that it leads: everything agreed before this question is at or before
-  // that position. Asked of the leader by a control node that does not lead;
-  // a node that does not lead answers NoLeader. Never agreed.
-  rpc AgreedUpTo(AgreedUpToRequest) returns (AgreedUpToAnswer);
-}
-
-message AgreedUpToRequest {}
-
-message AgreedUpToAnswer {
-  uint64 at = 1;
 }
 
 message SeenRequest {}

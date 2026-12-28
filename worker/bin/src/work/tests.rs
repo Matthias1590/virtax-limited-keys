@@ -1592,7 +1592,6 @@ impl Vmm for FakeVmm {
             }
             held.restored = Some(request.state);
         }
-        self.0.lock().unwrap().boots += 1;
         match request.paused {
             Some(true) => self.to(machine::Phase::Paused),
             Some(false) | None => {
@@ -1633,10 +1632,6 @@ impl Vmm for FakeVmm {
             drop(held);
             return self.to(machine::Phase::Stopped);
         }
-        // A boot of the machine, as a vmm counts each install of one (a start
-        // or a restore): a vmm that holds a machine and was never asked to
-        // start it has none.
-        self.0.lock().unwrap().boots += 1;
         match request.into_inner().paused {
             Some(true) => self.to(machine::Phase::Paused),
             Some(false) | None => {
@@ -6218,7 +6213,7 @@ async fn a_worker_expects_only_a_machine_moving_to_it_and_forgets_it_when_the_mo
     .unwrap()
     .answering(asked);
     let working = tokio::spawn(worker.work(stop.clone()));
-    let tap = crate::taps::first("vx", "m", "eth0");
+    let tap = crate::vmm::tap_name("vx", "m", "eth0");
     use crate::proto::workers_server::Workers;
     let expect = || {
         tonic::Request::new(crate::proto::ExpectRequest {
@@ -8150,7 +8145,7 @@ fn a_move_carries_each_net_with_its_own_scope_and_never_guesses_one() {
         arriving: None,
     };
     let id = MachineId::from("m");
-    let nets = crate::work::nets_with_scopes(&crate::taps::Taps::from("vx-"), &id, &machine);
+    let nets = crate::work::nets_with_scopes("vx-", &id, &machine);
     let scopes: Vec<(std::net::Ipv4Addr, virtax_network::Scope)> = nets
         .iter()
         .map(|(_, address, scope)| (*address, *scope))

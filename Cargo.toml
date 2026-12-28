@@ -28,7 +28,6 @@ members = [
     "worker/images",
     "worker/kernel",
     "worker/network",
-    "worker/network/forward",
     "worker/network/maps",
     "worker/network/try",
     "worker/storage",
@@ -69,7 +68,6 @@ virtax-init-proto = { path = "guest/init/proto" }
 virtax-fabric = { path = "fabric" }
 virtax-fabric-maps = { path = "fabric/maps" }
 virtax-network = { path = "worker/network" }
-virtax-forward-path = { path = "worker/network/forward" }
 virtax-network-maps = { path = "worker/network/maps" }
 virtax-machine = { path = "machine" }
 virtax-bucket = { path = "worker/storage/bucket" }

@@ -1396,132 +1396,6 @@ impl Through for WritesHeld {
 
 through!(WritesHeld);
 
-/// The pool as a worker's host reaches it, for a test of a power loss: once
-/// its power is cut ([`Powered::cut`]) nothing more of the host's engine
-/// reaches the pool, as nothing more runs on a host without power. The
-/// worker's own disk is cut after it ([`PowerLoss::cut`]): what the engine
-/// made safe there before the cut is kept, as it would be had the power gone
-/// a moment later, and nothing written to the pool after the cut stays.
-struct Powered {
-    pool: Arc<dyn PoolIo>,
-    off: AtomicBool,
-}
-
-impl Powered {
-    fn new(pool: Arc<dyn PoolIo>) -> Arc<Self> {
-        Arc::new(Self {
-            pool,
-            off: AtomicBool::new(false),
-        })
-    }
-
-    /// The host's power goes: from now on nothing of its engine reaches the
-    /// pool, then the worker's disk at `root` loses what was not made safe.
-    fn cut(&self, root: &std::path::Path) -> virtax_storage::durable::PowerLoss {
-        self.off.store(true, Ordering::SeqCst);
-        virtax_storage::durable::PowerLoss::cut(root)
-    }
-
-    fn off(&self) -> bool {
-        self.off.load(Ordering::SeqCst)
-    }
-
-    fn unpowered() -> PoolFailure {
-        PoolFailure(String::from("the host has no power"))
-    }
-}
-
-impl Through for Powered {
-    fn inner(&self) -> &dyn PoolIo {
-        &*self.pool
-    }
-    fn write(&self, at: u64, data: &[u8]) -> Result<(), PoolFailure> {
-        if self.off() {
-            return Err(Self::unpowered());
-        }
-        self.pool.write(at, data)
-    }
-    fn write_zeroes(&self, at: u64, len: u64) -> Result<(), PoolFailure> {
-        if self.off() {
-            return Err(Self::unpowered());
-        }
-        self.pool.write_zeroes(at, len)
-    }
-    fn flush(&self) -> Result<(), PoolFailure> {
-        if self.off() {
-            return Err(Self::unpowered());
-        }
-        self.pool.flush()
-    }
-    fn write_then(&self, at: u64, data: Arc<[u8]>, done: WriteDone) {
-        if self.off() {
-            done(Err(Self::unpowered()));
-            return;
-        }
-        self.pool.write_then(at, data, done);
-    }
-    fn give_back(&self, at: u64, len: u64) -> Result<virtax_storage::engine::LetGo, PoolFailure> {
-        if self.off() {
-            return Err(Self::unpowered());
-        }
-        self.pool.give_back(at, len)
-    }
-    fn give_back_in(
-        &self,
-        at: u64,
-        len: u64,
-        life: u64,
-    ) -> Result<Option<virtax_storage::engine::LetGo>, PoolFailure> {
-        if self.off() {
-            return Err(Self::unpowered());
-        }
-        self.pool.give_back_in(at, len, life)
-    }
-    fn delete(&self, at: u64, len: u64, freed: Option<&str>) -> Result<bool, PoolFailure> {
-        if self.off() {
-            return Err(Self::unpowered());
-        }
-        self.pool.delete(at, len, freed)
-    }
-    fn forget(&self, at: u64, len: u64) {
-        if !self.off() {
-            self.pool.forget(at, len);
-        }
-    }
-    fn fresh(&self, at: u64, len: u64) {
-        if !self.off() {
-            self.pool.fresh(at, len);
-        }
-    }
-    fn unwritten(&self, at: u64, len: u64) {
-        if !self.off() {
-            self.pool.unwritten(at, len);
-        }
-    }
-    fn shaped(&self, at: u64, len: u64, shape: virtax_storage::bucket::Shape) {
-        if !self.off() {
-            self.pool.shaped(at, len, shape);
-        }
-    }
-    fn new_life(&self, at: u64, len: u64) {
-        if !self.off() {
-            self.pool.new_life(at, len);
-        }
-    }
-    fn owned_by(&self, at: u64, len: u64, owner: &str) {
-        if !self.off() {
-            self.pool.owned_by(at, len, owner);
-        }
-    }
-    fn held_by(&self, holds: virtax_storage::bucket::Holds) {
-        if !self.off() {
-            self.pool.held_by(holds);
-        }
-    }
-}
-
-through!(Powered);
-
 /// Fails the run, with every watched layer's state and the pool's, when a
 /// test has not ended by its limit: a stall shows what waits on what.
 struct Watch {
@@ -10149,10 +10023,6 @@ fn a_place_kept_for_a_put_and_granted_again_here_keeps_what_its_new_holder_wrote
     let disk = engine.warm(&VolumeName::from("v")).expect("warm");
     let mut model = Model::new(64 * MIB);
     let s = a_give_back_kept_of(&engine, &gated, &disk, &mut model);
-    // v-0 pushes all it has first: a push still on its way when S is freed
-    // could ask for its next segment and be granted S, as is its right, and
-    // B would never be.
-    settle(&engine);
     // The record frees S, held here for v-0 and kept by the engine; what is
     // free below S is taken, so that the next grant is S.
     {
@@ -10192,21 +10062,7 @@ fn a_place_kept_for_a_put_and_granted_again_here_keeps_what_its_new_holder_wrote
     };
     let until = Instant::now() + Duration::from_secs(30);
     while !pushed_into_s(&place) {
-        if Instant::now() >= until {
-            let state = place.record.state.lock().expect("record");
-            let held = state
-                .segments
-                .iter()
-                .find(|segment| segment.at == s)
-                .map(|segment| format!("{:?}", segment.usage));
-            let of_b: Vec<u64> = state
-                .segments
-                .iter()
-                .filter(|segment| segment.layer() == Some(&b))
-                .map(|segment| segment.at)
-                .collect();
-            panic!("S granted to B, its write pushed: S at {s} is {held:?}, B holds {of_b:?}");
-        }
+        assert!(Instant::now() < until, "S granted to B, its write pushed");
         thread::sleep(Duration::from_millis(5));
     }
     // B writes again into S's first piece, not yet full; its flush is held,

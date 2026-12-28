@@ -469,9 +469,7 @@ class AsyncInside:
 
     async def call(self, machine: MachineRef, service: ServiceName | str, method: str) -> AsyncChunks:
         """One call to an operation of a guest service the machine has; the service opens no network port for it.
-        Each chunk sent is one whole message of the request, and each chunk read one of the answer; a call with no
-        chunk sent has no message, and an operation that takes one empty message is called with one chunk of no
-        bytes."""
+        What is sent is what the call says, and what is read is what it answers."""
         start = inside_pb2.CallStart(
             machine=ref(machine, "machine"),
             service=_given.text("service", service),

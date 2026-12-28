@@ -644,11 +644,7 @@ pub mod power_loss {
                     .collect();
                 for path in under {
                     paths.remove(&path);
-                    let rest = path.strip_prefix(from).unwrap();
-                    paths.insert(match rest.as_os_str().is_empty() {
-                        true => to.to_owned(),
-                        false => to.join(rest),
-                    });
+                    paths.insert(to.join(path.strip_prefix(from).unwrap()));
                 }
             };
             let mut unsafe_ = self.lock();

@@ -43,9 +43,6 @@ windows-sys = { workspace = true, features = [
     "Win32_System_Threading",
 ] }
 
-[target.'cfg(unix)'.dev-dependencies]
-nix = { workspace = true, features = ["fs"] }
-
 [target.'cfg(windows)'.dev-dependencies]
 windows-sys = { workspace = true, features = [
     "Win32_Foundation",

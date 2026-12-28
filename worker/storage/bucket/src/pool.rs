@@ -1219,17 +1219,14 @@ impl Inner {
     /// Answers whether it was held as empty, a fresh piece.
     fn ensure(self: &Arc<Self>, id: u64, whole: bool) -> Result<bool, BucketError> {
         let (fresh, kept, occupied) = {
-            let state = self.lock();
+            let mut state = self.lock();
             if state.pieces.contains_key(&id) {
                 return Ok(false);
             }
             let segment = self.segment_of(id);
-            // Read, not taken: a look below that fails leaves the piece's
-            // marks as they were, and they are let go only once the piece
-            // that replaces them is held.
             (
-                state.fresh.contains(&id),
-                state.tags.get(&id).cloned(),
+                state.fresh.remove(&id),
+                state.tags.remove(&id),
                 state.occupied.contains(&segment),
             )
         };
@@ -1252,7 +1249,7 @@ impl Inner {
             (false, true) => (
                 vec![0; HEADER + self.piece()],
                 0,
-                match kept.clone() {
+                match kept {
                     Some(etag) => Some(etag),
                     None => self.head(id)?.and_then(|(_, etag)| etag),
                 },
@@ -1263,14 +1260,7 @@ impl Inner {
         // on that writing, and goes on from its end where the store appends.
         let put_len = if etag.is_some() { len } else { 0 };
         let over_held = fresh && occupied && etag.is_some();
-        let mut state = self.lock();
-        if fresh {
-            state.fresh.remove(&id);
-        }
-        if kept.is_some() && state.tags.get(&id) == kept.as_ref() {
-            state.tags.remove(&id);
-        }
-        state.pieces.entry(id).or_insert(Piece {
+        self.lock().pieces.entry(id).or_insert(Piece {
             data,
             len,
             etag,
@@ -1467,12 +1457,9 @@ impl Inner {
         };
         // The tag there is the one the put was asked on: no one wrote since,
         // and the refusal was the store's alone. The same put is asked again,
-        // an append still an append, never the piece put whole for it; but
-        // an append on a writing the store holds finished is never asked
-        // again, and the piece is put whole on that tag below.
+        // an append still an append, never the piece put whole for it.
         if let (Condition::IfMatch(asked), Some(there)) = (&put.condition, &etag)
             && asked == there
-            && (put.append.is_none() || self.objects.appends_to(there))
         {
             let again = Put {
                 held: true,

@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Installs a one-host virtax on this machine: a released version, then the programs of ours given in $1 in its place.
+# For a throwaway machine alone (a GitHub runner): it changes the host's network and nothing takes it off again.
+set -euo pipefail
+
+ours=${1:-}
+version=${VIRTAX_VERSION:-0.1.25}
+from=https://storage.googleapis.com/virtax-releases
+here=${REAL_DIR:-$HOME/virtax-real}
+
+[ -e /dev/kvm ] || { echo "real/up: no /dev/kvm here" >&2; exit 1; }
+mkdir -p "$here/bin" && cd "$here"
+for file in virtax-install-linux-x86_64 vx-linux-x86_64.tar.gz SHA256SUMS; do
+    curl -fsSL --retry 3 -o "$file" "$from/releases/$version/$file"
+done
+sha256sum --check --ignore-missing --strict SHA256SUMS
+install -m 755 virtax-install-linux-x86_64 bin/virtax-install
+tar -xzf vx-linux-x86_64.tar.gz -C bin vx
+
+route=$(ip -4 route get 1.1.1.1)
+card=$(sed -n 's/.* dev \([^ ]*\).*/\1/p' <<<"$route")
+at=$(sed -n 's/.* src \([^ ]*\).*/\1/p' <<<"$route")
+
+# The installer reaches its host over ssh, this one too.
+mkdir -p ~/.ssh && chmod 700 ~/.ssh && chmod go-w ~
+[ -e ~/.ssh/id_ed25519 ] || ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519
+cat ~/.ssh/id_ed25519.pub >>~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys
+sudo systemctl start ssh
+ssh-keyscan "$at" >>~/.ssh/known_hosts 2>/dev/null
+
+# Docker's rules on a runner drop what is forwarded, and its strict source check drops the answers.
+sudo sysctl -qw net.ipv4.conf.all.rp_filter=2
+sudo iptables -I FORWARD -s 10.64.0.0/10 -j ACCEPT
+sudo iptables -I FORWARD -d 10.64.0.0/10 -j ACCEPT
+
+cat >cluster.toml <<TOML
+[release]
+url = "$from"
+version = "$version"
+
+[cluster]
+ssh = "$USER@$at"
+at = "$at"
+name_servers = ["1.1.1.1", "8.8.8.8"]
+
+[[cluster.ranges]]
+name = "ports"
+use = "ports"
+blocks = ["$at/32"]
+only = [{ from = 30000, to = 32767 }]
+
+[cluster.worker]
+outside = "$card"
+
+[[control]]
+name = "ctl-0"
+
+[[worker]]
+name = "worker-0"
+
+[worker.storage.pools.local]
+file = "/var/lib/virtax/pool.img"
+size = "${POOL:-32GiB}"
+
+[[ingress]]
+name = "ingress-0"
+addresses = ["$at"]
+TOML
+time bin/virtax-install up cluster.toml
+
+if [ -n "$ours" ]; then
+    sudo systemctl stop virtax-worker virtax-control
+    for program in "$ours"/virtax-*; do sudo install -m 755 "$program" "/usr/local/bin/${program##*/}"; done
+    [ ! -e "$ours/vx" ] || install -m 755 "$ours/vx" bin/vx
+    sudo systemctl start virtax-control virtax-worker
+fi
+
+cat >env <<ENV
+export PATH="$here/bin:\$PATH" VIRTAX_API=$at VIRTAX_API_KEY=$(cat .virtax-state/api-key)
+ENV
+chmod 600 env

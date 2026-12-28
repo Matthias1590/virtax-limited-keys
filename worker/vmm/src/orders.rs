@@ -91,9 +91,6 @@ struct Held {
     why_ended: Option<String>,
     /// Whether that end was a fault.
     faulted: bool,
-    /// How its disks end, while the machine ends itself: a stop given then
-    /// says the machine gone, so that nothing waits on a storage server.
-    leaving: Option<Arc<crate::vm::virtio::vhost_user::Leaving>>,
 }
 
 enum Holding {
@@ -569,36 +566,6 @@ fn taken_on(fittings: &Fittings) -> Result<Option<SeenName>, Status> {
     }
 }
 
-/// Whether a state taken on the assets `taken` names is restored over the
-/// vmm built ahead over `prepared_on`.
-/// As a start from a state ([`taken_on`]): a state that names no assets is
-/// carried on over no others, and one that names them wrongly not at all.
-fn restored_over(taken: &str, prepared_on: Option<&SeenName>) -> Result<(), Status> {
-    if taken.is_empty() {
-        return match prepared_on {
-            Some(prepared_on) => Err(failure(
-                Code::FailedPrecondition,
-                format!(
-                    "the state names no assets: it was saved before states named the assets they were taken on, and it is carried on over no others, not the {prepared_on} this vmm was built over"
-                ),
-                "virtax.vmm.OtherAssets",
-                &proto::OtherAssets {
-                    taken: String::new(),
-                    handed: Some(prepared_on.to_string()),
-                },
-            )),
-            None => Ok(()),
-        };
-    }
-    let taken = taken.parse::<SeenName>().map_err(|error| {
-        Status::invalid_argument(format!("the state names its assets wrongly: {error}"))
-    })?;
-    match prepared_on == Some(&taken) {
-        true => Ok(()),
-        false => Err(other_assets(&taken, prepared_on)),
-    }
-}
-
 fn ungained(at: &str, error: Ungained) -> Status {
     match error {
         Ungained::AlreadyThere => failure(
@@ -891,9 +858,16 @@ impl Shared {
             bytes = saved.len(),
             "the machine's state is read"
         );
-        if let Err(refused) = restored_over(&state.assets, held.assets.as_ref().map(Shown::name)) {
-            held.prepared = Some((prepared, ended));
-            return Err(refused);
+        if let Some(taken) = (!state.assets.is_empty())
+            .then(|| state.assets.parse::<SeenName>().ok())
+            .flatten()
+        {
+            let prepared_on = held.assets.as_ref().map(Shown::name);
+            if prepared_on != Some(&taken) {
+                let refused = other_assets(&taken, prepared_on);
+                held.prepared = Some((prepared, ended));
+                return Err(refused);
+            }
         }
         match prepared.restore(&state, paused) {
             Ok(vm) => {
@@ -974,20 +948,11 @@ impl Shared {
             }
             let vm = held.vm.take();
             held.ending = vm.is_some();
-            held.leaving = vm.as_ref().map(crate::vm::Vm::leaving);
             vm
         };
         let Some(vm) = vm else {
             return;
         };
-        // A machine that powered itself off goes for good; one that restarts
-        // itself boots again over the same memory, so its disks' storage
-        // servers are waited for to let go of it first (a stop given
-        // meanwhile ends that wait).
-        let leaving = vm.leaving();
-        if !matches!(ending, Ending::Reset) {
-            vm.going();
-        }
         self.let_go(run, vm);
         let mut holding = lock(&self.holding);
         let Holding::Busy(held) = &mut *holding else {
@@ -995,30 +960,11 @@ impl Shared {
             return;
         };
         held.ending = false;
-        held.leaving = None;
         if held.run != run || held.vm.is_some() {
             self.ended.notify_all();
             return;
         }
         match ending {
-            // A stop given while it waited: the machine stays stopped, as
-            // one that restarted itself as it was being stopped.
-            Ending::Reset if leaving.is_gone() => stopped_by(held, Ending::Reset),
-            Ending::Reset if held.phase == Phase::Running && !leaving.all_let_go() => {
-                let disks = leaving
-                    .not_let_go()
-                    .iter()
-                    .map(ToString::to_string)
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                let why = format!(
-                    "it restarted itself, and the storage server of its disk {disks} did not let go of its memory in time: it is not started again over memory a request from before the restart could still be answered into"
-                );
-                tracing::error!(machine = %held.machine.id, %why, "the machine does not start again");
-                held.why_ended = Some(why);
-                held.faulted = true;
-                held.phase = Phase::Stopped;
-            }
             Ending::Reset if held.phase == Phase::Running => {
                 tracing::info!(machine = %held.machine.id, "the machine restarts itself");
                 if let Err(error) = self.boot(held, None, false) {
@@ -1296,7 +1242,6 @@ impl vmm_server::Vmm for Orders {
                 ending: false,
                 why_ended: None,
                 faulted: false,
-                leaving: None,
             };
             if let Some(sink) = &shared.telemetry {
                 sink.set_machine(Some(held.machine.id.as_str().to_owned()));
@@ -1493,22 +1438,11 @@ impl vmm_server::Vmm for Orders {
             return Ok(answer);
         }
         self.blocking(|shared| {
-            // A machine ending itself and waiting on its storage servers (a
-            // restart) is said gone first: the stop never waits on them.
-            if let Holding::Busy(held) = &*lock(&shared.holding)
-                && let Some(leaving) = &held.leaving
-            {
-                leaving.gone();
-            }
             let mut holding = shared.settled("a stop");
             let Holding::Busy(held) = &mut *holding else {
                 return Err(unoccupied());
             };
-            // A machine stopped goes for good: its disks end waiting on no
-            // storage server.
-            if let Some((prepared, _)) = held.prepared.take() {
-                prepared.going();
-                drop(prepared);
+            if held.prepared.take().is_some() {
                 held.phase = Phase::Stopped;
                 let reply = busy(held);
                 shared.publish(&holding);
@@ -1516,9 +1450,6 @@ impl vmm_server::Vmm for Orders {
             }
             if !matches!(held.phase, Phase::Running | Phase::Paused) {
                 return Err(wrong_phase(held.phase));
-            }
-            if let Some(vm) = &held.vm {
-                vm.going();
             }
             held.vm = None;
             held.phase = Phase::Stopped;

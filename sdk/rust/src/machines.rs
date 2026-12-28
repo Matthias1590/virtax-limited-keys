@@ -329,10 +329,9 @@ impl MachineHandle {
         self.client.logs(self.id.clone(), follow, tail).await
     }
 
-    /// One call to an operation of a guest service the machine has, its method named as gRPC names it: each item
-    /// `said` gives is one whole message of the request, encoded, and each item answered one of the answer. A call
-    /// whose `said` gives nothing has no message, and an operation that takes one empty message is called with one
-    /// item of no bytes (`tokio_stream::once(Vec::new())`). The service opens no network port for it.
+    /// One call to an operation of a guest service the machine has, its method named as gRPC names it: what `said`
+    /// gives is the request's messages, encoded, and the answer is the service's. The service opens no network port
+    /// for it.
     ///
     /// # Errors
     ///
