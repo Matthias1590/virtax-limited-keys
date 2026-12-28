@@ -1,0 +1,61 @@
+//! `fork()` for a whole machine, for a program in any language: it runs this
+//! and reads one line. The program that runs it is copied with the machine,
+//! so the line is read once in each, and is another one in each.
+//!
+//!     $ mfork 3
+//!     original mch_1 mch_2 mch_3      in the machine that asked
+//!     copy 0                          in the first copy, and so on
+
+use std::process::ExitCode;
+
+use virtax_fork::{Error, Fork, fork, fork_within, kill, me, say, wait};
+
+const USAGE: &str = "mfork COPIES [EACH]    copy this machine; each copy may come to EACH machines
+mfork wait MACHINE     wait until a copy ended, remove it, tell its code and what it said
+mfork kill MACHINE     end a copy and all that was made from it
+mfork say WORD         leave a word for the machine this is a copy of
+mfork me               this machine's id";
+
+fn run(words: &[&str]) -> Result<String, Error> {
+    let told = |fork| match fork {
+        Fork::Original(copies) => format!("original {}", copies.join(" ")),
+        Fork::Copy(nth) => format!("copy {nth}"),
+    };
+    Ok(match words {
+        ["wait", machine] => {
+            let exit = wait(machine)?;
+            let code = exit.code.map_or_else(|| "-".to_owned(), |code| code.to_string());
+            format!("{code} {}", exit.said.unwrap_or_default())
+        }
+        ["kill", machine] => {
+            kill(machine)?;
+            String::new()
+        }
+        ["say", word] => {
+            say(word)?;
+            String::new()
+        }
+        ["me"] => me()?,
+        [copies] if copies.parse::<usize>().is_ok() => told(fork(copies.parse().unwrap_or(1))?),
+        [copies, each] if copies.parse::<usize>().is_ok() && each.parse::<u32>().is_ok() => told(
+            fork_within(copies.parse().unwrap_or(1), each.parse().unwrap_or(1))?,
+        ),
+        _ => USAGE.to_owned(),
+    })
+}
+
+fn main() -> ExitCode {
+    let words: Vec<String> = std::env::args().skip(1).collect();
+    match run(&words.iter().map(String::as_str).collect::<Vec<_>>()) {
+        Ok(said) => {
+            if !said.is_empty() {
+                println!("{said}");
+            }
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            eprintln!("mfork: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}

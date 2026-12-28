@@ -130,6 +130,16 @@ pub fn me() -> Result<String, Error> {
 
 /// Makes `copies` copies of this machine, each going on from here.
 pub fn fork(copies: usize) -> Result<Fork, Error> {
+    forked(&format!("copies={copies}"))
+}
+
+/// Makes `copies` copies of this machine, each of which may come to `each`
+/// machines with its own copies and theirs, itself among them.
+pub fn fork_within(copies: usize, each: u32) -> Result<Fork, Error> {
+    forked(&format!("copies={copies}&each={each}"))
+}
+
+fn forked(wanted: &str) -> Result<Fork, Error> {
     let mut random = [0; 8];
     File::open("/dev/urandom")?.read_exact(&mut random)?;
     // Names this call, in this machine and in its copies.
@@ -138,7 +148,7 @@ pub fn fork(copies: usize) -> Result<Fork, Error> {
     // From before the first word of it reaches forkd until the answer is
     // read, this may be the original or a copy, so every step is one that
     // both may take.
-    let mut asked = insist("POST", &format!("/fork?call={call:x}&copies={copies}"), "")?;
+    let mut asked = insist("POST", &format!("/fork?call={call:x}&{wanted}"), "")?;
     loop {
         match asked {
             (200, said) => {
@@ -156,7 +166,7 @@ pub fn fork(copies: usize) -> Result<Fork, Error> {
             }
             // forkd was started again, and no copy had been made.
             (404, _) if me()? == original => {
-                asked = insist("POST", &format!("/fork?call={call:x}&copies={copies}"), "")?;
+                asked = insist("POST", &format!("/fork?call={call:x}&{wanted}"), "")?;
             }
             (404, _) => return Err(Error::Interrupted),
             other => return refused(other),
@@ -164,7 +174,8 @@ pub fn fork(copies: usize) -> Result<Fork, Error> {
     }
 }
 
-/// Waits until the copy `machine` ended, tells how, and removes it.
+/// Waits until the copy `machine` ended, tells how, and removes it, with
+/// whatever it made that still runs.
 pub fn wait(machine: &str) -> Result<Exit, Error> {
     loop {
         match insist("GET", &format!("/wait?machine={machine}"), "")? {
@@ -174,8 +185,11 @@ pub fn wait(machine: &str) -> Result<Exit, Error> {
                     code: code.parse().ok(),
                     said: (!said.is_empty()).then(|| said.to_owned()),
                 };
-                insist("POST", &format!("/reap?machine={machine}"), "")?;
-                return Ok(exit);
+                // A copy of this machine made meanwhile may have done it.
+                return match kill(machine) {
+                    Ok(()) | Err(Error::Refused(_)) => Ok(exit),
+                    Err(error) => Err(error),
+                };
             }
             (202, _) => std::thread::sleep(AGAIN * 5),
             other => return refused(other),
@@ -185,9 +199,12 @@ pub fn wait(machine: &str) -> Result<Exit, Error> {
 
 /// Ends the copy `machine` and every machine made from it, and removes them.
 pub fn kill(machine: &str) -> Result<(), Error> {
-    match insist("POST", &format!("/kill?machine={machine}"), "")? {
-        (200, _) => Ok(()),
-        other => refused(other),
+    loop {
+        match insist("POST", &format!("/kill?machine={machine}"), "")? {
+            (200, _) => return Ok(()),
+            (202, _) => std::thread::sleep(AGAIN),
+            other => return refused(other),
+        }
     }
 }
 

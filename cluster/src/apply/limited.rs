@@ -24,7 +24,7 @@ use crate::proto::chain_layer::Is;
 use crate::state::{BySegment, Disks, KeyByParent, Keys, Machines, Points, Pools, State};
 
 /// How many keys may be made, one with another, under one limited key.
-pub const MOST_KEYS_UNDER: usize = 100;
+pub const MOST_KEYS_UNDER: usize = 256;
 
 fn not_for(key: &str, what: &str) -> Refusal {
     proto::NotForThisKey {
@@ -88,7 +88,9 @@ fn line(state: &State, key: &str) -> Vec<String> {
 }
 
 /// The limited key the machine, disk or point `id` was made with, if it was
-/// made with one that is still there.
+/// made with one that is still there. What was left to a key by one under it
+/// that was revoked has no such key any more: a machine whose key is revoked
+/// is not to go on with the one above it.
 pub fn owner<'a>(state: &'a State, id: &str) -> Option<&'a proto::ApiKey> {
     state
         .table::<Keys>()
@@ -139,7 +141,7 @@ pub fn reach(state: &State, key: &str) -> Option<Reach> {
     let owns = std::iter::once(key.to_owned())
         .chain(under(state, key))
         .filter_map(|key| kept(state, &key))
-        .flat_map(|kept| kept.owns.iter().cloned())
+        .flat_map(|kept| kept.owns.iter().chain(&kept.left).cloned())
         .collect();
     let sources = limits
         .points
@@ -452,21 +454,27 @@ fn there(state: &State, id: &String) -> bool {
         || state.table::<Points>().get(id).is_some()
 }
 
-/// `key` owns `ids` too, and no longer what is not there any more: whoever
-/// removed it.
-fn now_owns(state: &mut State, key: &String, ids: Vec<String>) {
-    let Some(had) = kept(state, key).map(|kept| kept.owns.clone()) else {
+/// `key` has `made` and what was `left` to it too, and no longer what is not
+/// there any more: whoever removed it.
+fn now_has(state: &mut State, key: &String, made: Vec<String>, left: Vec<String>) {
+    let Some(had) = kept(state, key) else {
         return;
     };
-    let owns: BTreeSet<String> = had
-        .iter()
-        .cloned()
-        .chain(ids)
-        .filter(|id| there(state, id))
-        .collect();
-    let owns: Vec<String> = owns.into_iter().collect();
-    if owns != had {
-        state.update::<Keys, _>(key, |kept| kept.owns = owns);
+    let with = |had: &[String], more: Vec<String>| -> Vec<String> {
+        let all: BTreeSet<String> = had
+            .iter()
+            .cloned()
+            .chain(more)
+            .filter(|id| there(state, id))
+            .collect();
+        all.into_iter().collect()
+    };
+    let (owns, left) = (with(&had.owns, made), with(&had.left, left));
+    if owns != had.owns || left != had.left {
+        state.update::<Keys, _>(key, |kept| {
+            kept.owns = owns;
+            kept.left = left;
+        });
     }
 }
 
@@ -505,7 +513,7 @@ pub(super) fn by_key(state: &mut State, by: proto::ByKey) -> Applied {
     if parent {
         return Ok(answer);
     }
-    now_owns(state, &key, made);
+    now_has(state, &key, made, Vec::new());
     if let Some(before) = before
         && let Some(mut over) = over(state, &key)
     {
@@ -524,8 +532,8 @@ pub(super) fn by_key(state: &mut State, by: proto::ByKey) -> Applied {
     Ok(answer)
 }
 
-/// Revokes `key` and every key made under it, and gives what they owned to
-/// the key it was made with, if any: a person's own keys and sessions still
+/// Revokes `key` and every key made under it, and leaves what they had to the
+/// key it was made with, if any: a person's own keys and sessions still
 /// reach it all.
 pub(super) fn revoked(state: &mut State, key: &String) -> Answer {
     let parent = kept(state, key)
@@ -535,12 +543,13 @@ pub(super) fn revoked(state: &mut State, key: &String) -> Answer {
     for id in under(state, key).into_iter().chain([key.clone()]) {
         if let Some(gone) = state.delete::<Keys>(&id) {
             owned.extend(gone.owns);
+            owned.extend(gone.left);
         }
     }
     if let Some(parent) = parent
         && !owned.is_empty()
     {
-        now_owns(state, &parent, owned);
+        now_has(state, &parent, Vec::new(), owned);
     }
     Answer::of(&proto::Revoked {
         revoked: key.clone(),

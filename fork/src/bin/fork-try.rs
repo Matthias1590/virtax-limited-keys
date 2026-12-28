@@ -1,39 +1,144 @@
-//! Shows that a copied machine goes on where the original was, knowing
-//! which it is: a number only in memory and a file only on the disk are in
-//! both, and each ends in its own way.
+//! Shows on real machines that a machine is forked as a process is. Run as
+//! the command of a machine whose key lets it come to `most` machines:
+//!
+//!     fork-try <most> [rounds]
+//!
+//! It ends with "fork-try: held", or with what did not hold.
 
-use std::time::Instant;
+use std::process::exit;
+use std::time::{Duration, Instant};
 
-use virtax_fork::{Fork, fork, me, say, wait};
+use virtax_fork::{Error, Fork, fork, fork_within, kill, me, say, wait};
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let copies = std::env::args().nth(1).map_or(Ok(3), |n| n.parse())?;
-    let rounds = std::env::args().nth(2).map_or(Ok(3), |n| n.parse())?;
-    println!("machine {} starts", me()?);
-    for round in 0..rounds {
-        let kept = Box::new(me()?);
-        std::fs::write("/before", format!("round {round}"))?;
-        let began = Instant::now();
-        match fork(copies)? {
-            Fork::Copy(nth) => {
-                say(&format!(
-                    "I am {}, and remember being {kept}; on the disk: {}",
-                    me()?,
-                    std::fs::read_to_string("/before")?
-                ))?;
-                std::process::exit(10 + i32::try_from(nth)?);
+type Tried = Result<(), Box<dyn std::error::Error>>;
+
+macro_rules! ensure {
+    ($held:expr, $($why:tt)+) => {
+        if !$held {
+            return Err(format!($($why)+).into());
+        }
+    };
+}
+
+/// A number only in memory and a file only on the disk are in every copy, as
+/// they were at the call; each knows which it is, and ends in its own way.
+fn copies_go_on(copies: usize, round: usize) -> Tried {
+    let original = me()?;
+    let secret = Box::new(Instant::now());
+    let kept = format!("{secret:?}");
+    std::fs::write("/kept", &kept)?;
+    let began = Instant::now();
+    let made = match fork(copies)? {
+        Fork::Copy(nth) => {
+            let same = std::fs::read_to_string("/kept")? == format!("{secret:?}");
+            let other = me()? != original;
+            say(&format!("{same} {other} {original}"))?;
+            exit(10 + i32::try_from(nth)?);
+        }
+        Fork::Original(made) => made,
+    };
+    let took = began.elapsed();
+    std::fs::write("/kept", "changed since")?;
+    ensure!(me()? == original, "the original is another machine");
+    ensure!(made.len() == copies, "{} of {copies} copies", made.len());
+    for (nth, machine) in made.iter().enumerate() {
+        let exit = wait(machine)?;
+        let code = Some(10 + i32::try_from(nth)?);
+        let said = Some(format!("true true {original}"));
+        ensure!(exit.code == code && exit.said == said, "copy {nth}: {exit:?}");
+    }
+    println!(
+        "ok: round {round}: {copies} copies in {} ms, each with the memory and the disk of the call, waited for after {} ms",
+        took.as_millis(),
+        began.elapsed().as_millis()
+    );
+    Ok(())
+}
+
+/// All the copies a key lets in, and no more, are there: so nothing of what
+/// was before is left.
+fn all_there_may_be(most: usize, after: &str) -> Tried {
+    match fork(most)? {
+        Fork::Copy(_) => loop {
+            std::thread::park();
+        },
+        Fork::Original(made) => {
+            ensure!(
+                made.len() == most - 1,
+                "{after}, {} copies of {} fit",
+                made.len(),
+                most - 1
+            );
+            ensure!(
+                matches!(fork(1), Err(Error::Refused(_))),
+                "one more than the most was let in"
+            );
+            for machine in made {
+                kill(&machine)?;
             }
-            Fork::Original(made) => {
-                println!("round {round}: {} copies in {} ms", made.len(), began.elapsed().as_millis());
-                for machine in made {
-                    let exit = wait(&machine)?;
-                    println!("  {machine} ended with {:?}: {}", exit.code, exit.said.unwrap_or_default());
-                }
-                println!("round {round}: all told after {} ms", began.elapsed().as_millis());
-            }
+            println!(
+                "ok: {after}, {} of {most} asked for are let in, one more is refused, and all are killed",
+                most - 1
+            );
+            Ok(())
         }
     }
-    println!("fork-try is done");
-    std::thread::park();
-    Ok(())
+}
+
+/// A copy that does nothing but fork, as every copy of it does, has what it
+/// was given and no more, and one kill ends them all.
+fn a_bomb_is_ended(most: usize) -> Tried {
+    let each = most - 2;
+    let bomb = match fork_within(1, u32::try_from(each)?)? {
+        Fork::Copy(_) => loop {
+            // Each that comes back, original or copy, goes on.
+            let _ = fork(2);
+        },
+        Fork::Original(made) => made.into_iter().next().ok_or("no copy")?,
+    };
+    std::thread::sleep(Duration::from_secs(4));
+    match fork(2)? {
+        Fork::Copy(_) => exit(0),
+        Fork::Original(made) => {
+            ensure!(
+                made.len() == 1,
+                "{} machines fit beside a bomb of {each}",
+                made.len()
+            );
+            wait(&made[0])?;
+        }
+    }
+    let began = Instant::now();
+    kill(&bomb)?;
+    println!(
+        "ok: a fork bomb came to the {each} machines it was given and no more, and was ended whole in {} ms",
+        began.elapsed().as_millis()
+    );
+    all_there_may_be(most, "after the bomb")
+}
+
+fn tried(most: usize, rounds: usize) -> Tried {
+    println!("this is {}", me()?);
+    for round in 1..=rounds {
+        copies_go_on(most - 1, round)?;
+    }
+    all_there_may_be(most, "after those")?;
+    a_bomb_is_ended(most)
+}
+
+fn main() {
+    let given: Vec<usize> = std::env::args()
+        .skip(1)
+        .filter_map(|word| word.parse().ok())
+        .collect();
+    let most = given.first().copied().unwrap_or(4).max(4);
+    let rounds = given.get(1).copied().unwrap_or(3);
+    match tried(most, rounds) {
+        Ok(()) => println!("fork-try: held"),
+        Err(why) => println!("fork-try: {why}"),
+    }
+    // Its output is read from the machine while the machine runs.
+    loop {
+        std::thread::park();
+    }
 }

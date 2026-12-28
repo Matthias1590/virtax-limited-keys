@@ -9,17 +9,18 @@
 //! forkd has one API key and does nothing with it in its own name: every
 //! call says which machine it is for, and the control node answers it as if
 //! made with the limited key that machine was made with. So a machine gets
-//! nothing here its key does not allow, copies count against its limits, and
-//! they are its key's to see and to end.
+//! nothing here its key does not allow.
 //!
 //! What it must not forget is not here but on the copies, as labels the
 //! cluster keeps: whose copy a machine is, by which call, and which one. A
 //! forkd started again in the middle goes on from them.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+mod family;
+
+use std::collections::{HashMap, HashSet};
 use std::convert::Infallible;
 use std::net::{IpAddr, SocketAddr};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use anyhow::Context;
@@ -32,27 +33,23 @@ use tonic::{Code, Status};
 use virtax_client::{Api, Proof, Services};
 use virtax_cluster_proto::hosted_client::HostedClient;
 use virtax_cluster_proto::{Placed, WhoIsRequest, placed};
-use virtax_control_api::{disk, machine, point};
-use virtax_machine::proto as model;
+
+use family::{CALL, Family, NTH, OF, SAID, Wanted, label, over};
 
 const PORT: u16 = 80;
-const OF: &str = "fork.of";
-const CALL: &str = "fork.call";
-const NTH: &str = "fork.nth";
-const SAID: &str = "fork.said";
 const MOST_COPIES: usize = 64;
+/// 255 characters of at most 4 bytes: the longest value a label may have.
 const MOST_SAID: usize = 4 * 255;
 /// How long what came of a call is told to who asks again.
 const REMEMBERED: Duration = Duration::from_secs(600);
-const BOOT: &str = "boot";
 
 type Said = (StatusCode, String);
 
-/// One call of `fork`, by the machine that made it and the name it gave it.
+/// A thing begun for a machine, by the name the machine gave it.
 type Asked = (String, String);
 
 enum Came {
-    Copying,
+    Doing,
     Told(Instant, Said),
 }
 
@@ -60,7 +57,9 @@ struct Forkd {
     services: Services,
     proof: Proof,
     worker: HostedClient<tonic::transport::Channel>,
-    calls: Mutex<HashMap<Asked, Came>>,
+    begun: Mutex<HashMap<Asked, Came>>,
+    /// The machines that have nothing left over from a forkd before this one.
+    put_away: tokio::sync::Mutex<HashSet<String>>,
 }
 
 fn refusal(status: &Status) -> Said {
@@ -72,48 +71,19 @@ fn refusal(status: &Status) -> Said {
     (code, status.message().to_owned())
 }
 
-/// Whether `machine` ran and is over; one just made is stopped too, until it
-/// first runs.
-fn over(machine: &Placed) -> bool {
-    machine.phase() == model::Phase::Stopped && machine.wanted() == model::Phase::Stopped
-}
-
-fn label<'a>(machine: &'a Placed, name: &str) -> Option<&'a str> {
-    machine.labels.get(name).map(String::as_str)
-}
-
-/// The nets a copy is given: the same ones, on addresses of its own.
-fn nets(machine: &Placed) -> Vec<model::Device> {
-    let devices = machine.shape.iter().flat_map(|shape| &shape.devices);
-    devices
-        .filter_map(|device| match &device.kind {
-            Some(model::device::Kind::Net(net)) => Some(model::Device {
-                kind: Some(model::device::Kind::Net(model::NetDevice {
-                    name: net.name.clone(),
-                    network: net.network.clone(),
-                    ..Default::default()
-                })),
-            }),
-            _ => None,
-        })
-        .collect()
-}
-
-fn disks(machine: &Placed) -> Vec<String> {
-    let devices = machine.shape.iter().flat_map(|shape| &shape.devices);
-    devices
-        .filter_map(|device| match &device.kind {
-            Some(model::device::Kind::Block(block)) => Some(block.disk.clone()),
-            _ => None,
-        })
-        .collect()
+fn done(done: Result<(), Status>) -> Said {
+    match done {
+        Ok(()) => (StatusCode::OK, String::new()),
+        Err(status) => refusal(&status),
+    }
 }
 
 impl Forkd {
     /// The API, asked in the name of `machine`.
-    fn as_if(&self, machine: &str) -> Result<Services, Status> {
+    fn as_if(&self, machine: &Placed) -> Result<Family, Status> {
         self.services
-            .for_machine(self.proof.clone(), machine)
+            .for_machine(self.proof.clone(), &machine.id)
+            .map(Family)
             .map_err(|_| Status::invalid_argument("a machine's id is visible ASCII"))
     }
 
@@ -130,405 +100,89 @@ impl Forkd {
         }
     }
 
-    /// The copies `call` of `machine` made, in order.
-    async fn made(&self, api: &Services, of: &str, call: &str) -> Result<Vec<String>, Status> {
-        let labels = [(OF, of), (CALL, call)];
-        let found = api
-            .machine
-            .clone()
-            .list(machine::ListRequest {
-                matching: Some(model::Matching {
-                    labels: labels
-                        .map(|(name, value)| (name.to_owned(), value.to_owned()))
-                        .into(),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            })
-            .await?
-            .into_inner()
-            .machines;
-        let made: BTreeMap<usize, String> = found
-            .into_iter()
-            .filter_map(|machine| Some((label(&machine, NTH)?.parse().ok()?, machine.id)))
-            .collect();
-        Ok(made.into_values().collect())
+    fn begun(&self) -> std::sync::MutexGuard<'_, HashMap<Asked, Came>> {
+        self.begun.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    async fn copied(&self, api: &Services, disk: &str) -> Result<String, Status> {
-        let copied = disk::CopyRequest {
-            disk: disk.to_owned(),
-            described: None,
-        };
-        let id = api.disk.clone().copy(copied).await?.into_inner().id;
-        let ready = disk::ReadyRequest { disk: id.clone() };
-        match api.disk.clone().ready(ready).await {
-            Ok(_) => Ok(id),
-            Err(status) => {
-                self.disk_removed(api, &id).await;
-                Err(status)
-            }
-        }
-    }
-
-    /// One copy, from `point`, on disks of its own.
-    async fn copy(
-        &self,
-        api: &Services,
-        of: &Placed,
-        call: &str,
-        nth: usize,
-        point: &model::Point,
-    ) -> Result<String, Status> {
-        let mut made = Vec::new();
-        let mut devices = nets(of);
-        let mut boot = String::new();
-        let mut copied = Ok(());
-        for of in &point.disks {
-            let disk = match self.copied(api, &of.disk).await {
-                Ok(disk) => disk,
-                Err(status) => {
-                    copied = Err(status);
-                    break;
-                }
-            };
-            made.push(disk.clone());
-            if of.name == BOOT {
-                boot = disk;
-            } else {
-                devices.push(model::Device {
-                    kind: Some(model::device::Kind::Block(model::BlockDevice {
-                        name: of.name.clone(),
-                        disk,
-                        ..Default::default()
-                    })),
-                });
-            }
-        }
-        let labels = [
-            (OF, of.id.clone()),
-            (CALL, call.to_owned()),
-            (NTH, nth.to_string()),
-        ];
-        let started = match copied {
-            Err(status) => Err(status),
-            Ok(()) => {
-                let create = machine::CreateRequest {
-                    start: Some(model::Start {
-                        from: Some(model::start::From::Point(model::FromPoint {
-                            point: point.id.clone(),
-                            disk: boot,
-                        })),
-                    }),
-                    devices,
-                    described: Some(model::Described {
-                        labels: Some(model::Labels {
-                            labels: labels
-                                .map(|(name, value)| (name.to_owned(), value))
-                                .into(),
-                        }),
-                        ..Default::default()
-                    }),
-                    ..Default::default()
-                };
-                api.machine.clone().create(create).await
-            }
-        };
-        match started {
-            Ok(machine) => Ok(machine.into_inner().id),
-            Err(status) => {
-                for disk in made {
-                    self.disk_removed(api, &disk).await;
-                }
-                Err(status)
-            }
-        }
-    }
-
-    async fn disk_removed(&self, api: &Services, disk: &str) {
-        let began = Instant::now();
-        loop {
-            let removed = disk::RemoveRequest {
-                disk: disk.to_owned(),
-            };
-            match api.disk.clone().remove(removed).await {
-                Ok(_) => return,
-                Err(status) if status.code() == Code::NotFound => return,
-                // The worker lets a disk go a moment after its machine.
-                Err(_) if began.elapsed() < Duration::from_secs(30) => {
-                    tokio::time::sleep(Duration::from_millis(100)).await;
-                }
-                Err(status) => {
-                    eprintln!("the disk {disk} is left: {status}");
-                    return;
-                }
-            }
-        }
-    }
-
-    async fn point_removed(&self, api: &Services, point: &str) {
-        let began = Instant::now();
-        loop {
-            let removed = point::RemoveRequest {
-                point: point.to_owned(),
-            };
-            match api.point.clone().remove(removed).await {
-                Ok(_) => return,
-                Err(status) if status.code() == Code::NotFound => return,
-                Err(_) if began.elapsed() < Duration::from_secs(30) => {
-                    tokio::time::sleep(Duration::from_millis(100)).await;
-                }
-                Err(status) => {
-                    eprintln!("the point {point} is left: {status}");
-                    return;
-                }
-            }
-        }
-    }
-
-    /// Waits until the copy `machine` first ran, or never will.
-    async fn begun(&self, api: &Services, machine: &str) {
-        let began = Instant::now();
-        while began.elapsed() < Duration::from_secs(60) {
-            let get = machine::GetRequest {
-                machine: machine.to_owned(),
-            };
-            match api.machine.clone().get(get).await {
-                Ok(found) => {
-                    let found = found.into_inner();
-                    if over(&found) || found.phase() != model::Phase::Stopped {
-                        return;
-                    }
-                }
-                Err(status) if status.code() == Code::NotFound => return,
-                Err(_) => {}
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-    }
-
-    /// Copies `of`: captures it once, and starts each copy from that.
-    async fn fork(
-        self: &Arc<Self>,
-        of: &Placed,
-        call: &str,
-        copies: usize,
-    ) -> Result<Vec<String>, Status> {
-        let api = self.as_if(&of.id)?;
-        // Made by a forkd that ended before it could tell of them.
-        let made = self.made(&api, &of.id, call).await?;
-        if !made.is_empty() {
-            return Ok(made);
-        }
-        let began = Instant::now();
-        let captured = machine::CaptureRequest {
-            machine: of.id.clone(),
-            described: None,
-        };
-        let point = api.machine.clone().capture(captured).await?.into_inner();
-        let ready = point::ReadyRequest {
-            point: point.id.clone(),
-        };
-        let captured = match api.point.clone().ready(ready).await {
-            Ok(point) => point.into_inner(),
-            Err(status) => {
-                self.point_removed(&api, &point.id).await;
-                return Err(status);
-            }
-        };
-        let taken = began.elapsed();
-        let captured = Arc::new(captured);
-        let mut each = Vec::new();
-        for nth in 0..copies {
-            let (forkd, api, of, call, point) = (
-                Arc::clone(self),
-                api.clone(),
-                of.clone(),
-                call.to_owned(),
-                Arc::clone(&captured),
-            );
-            each.push(tokio::spawn(async move {
-                forkd.copy(&api, &of, &call, nth, &point).await
-            }));
-        }
-        let mut made = Vec::new();
-        let mut why = None;
-        for copy in each {
-            match copy.await {
-                Ok(Ok(machine)) => made.push(machine),
-                Ok(Err(status)) => why = Some(status),
-                Err(error) => why = Some(Status::internal(error.to_string())),
-            }
-        }
-        println!(
-            "{}: {} of {copies} copies; captured in {} ms, made in {} ms{}",
-            of.id,
-            made.len(),
-            taken.as_millis(),
-            began.elapsed().as_millis(),
-            why.as_ref()
-                .map(|why| format!("; {}", why.message()))
-                .unwrap_or_default()
-        );
-        // Once they run the copies have what it held, and nobody else was
-        // told of it.
-        let forkd = Arc::clone(self);
-        let copies = made.clone();
-        let (id, frozen) = (captured.id.clone(), captured.disks.clone());
-        tokio::spawn(async move {
-            for copy in &copies {
-                forkd.begun(&api, copy).await;
-            }
-            forkd.point_removed(&api, &id).await;
-            for disk in frozen {
-                forkd.disk_removed(&api, &disk.disk).await;
-            }
-        });
-        match (made.is_empty(), why) {
-            (true, Some(why)) => Err(why),
-            _ => Ok(made),
-        }
-    }
-
-    /// What there is to say of `call` to the machine that asks about it,
-    /// without beginning anything.
-    fn told(&self, caller: &Placed, call: &str) -> Option<Said> {
-        if label(caller, CALL) == Some(call) {
-            let nth = label(caller, NTH).unwrap_or_default();
-            return Some((StatusCode::OK, format!("copy {nth}")));
-        }
-        let asked = (caller.id.clone(), call.to_owned());
-        match self.calls().get(&asked)? {
-            Came::Copying => Some((StatusCode::ACCEPTED, String::new())),
+    /// What there is to say of `asked`, if it was begun.
+    fn told(&self, asked: &Asked) -> Option<Said> {
+        match self.begun().get(asked)? {
+            Came::Doing => Some((StatusCode::ACCEPTED, String::new())),
             Came::Told(_, said) => Some(said.clone()),
         }
     }
 
-    fn calls(&self) -> std::sync::MutexGuard<'_, HashMap<Asked, Came>> {
-        self.calls
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-    }
-
-    fn begin(self: &Arc<Self>, caller: Placed, call: String, copies: usize) -> Said {
-        let asked = (caller.id.clone(), call.clone());
+    /// Begins `doing`, unless what is named so was begun before: no caller is
+    /// kept waiting on a connection that its being copied would cut.
+    fn begin<F>(self: &Arc<Self>, asked: Asked, doing: impl FnOnce(Arc<Self>) -> F) -> Said
+    where
+        F: Future<Output = Said> + Send + 'static,
+    {
         {
-            let mut calls = self.calls();
-            calls.retain(|_, came| match came {
-                Came::Copying => true,
+            let mut begun = self.begun();
+            begun.retain(|_, came| match came {
+                Came::Doing => true,
                 Came::Told(at, _) => at.elapsed() < REMEMBERED,
             });
-            if calls.contains_key(&asked) {
-                drop(calls);
-                return self
-                    .told(&caller, &call)
-                    .unwrap_or((StatusCode::ACCEPTED, String::new()));
+            match begun.get(&asked) {
+                Some(Came::Told(_, said)) => return said.clone(),
+                Some(Came::Doing) => return (StatusCode::ACCEPTED, String::new()),
+                None => _ = begun.insert(asked.clone(), Came::Doing),
             }
-            calls.insert(asked.clone(), Came::Copying);
         }
+        let doing = tokio::spawn(doing(Arc::clone(self)));
         let forkd = Arc::clone(self);
         tokio::spawn(async move {
-            let said = match forkd.fork(&caller, &call, copies).await {
-                Ok(made) => (StatusCode::OK, format!("original {}", made.join(" "))),
-                Err(status) => refusal(&status),
-            };
-            forkd.calls().insert(asked, Came::Told(Instant::now(), said));
+            let said = doing
+                .await
+                .unwrap_or_else(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()));
+            forkd.begun().insert(asked, Came::Told(Instant::now(), said));
         });
         (StatusCode::ACCEPTED, String::new())
     }
 
-    /// The machine `id`, if it is a copy `caller` made.
+    async fn fork(&self, of: &Placed, call: &str, wanted: Wanted) -> Result<Vec<String>, Status> {
+        let api = self.as_if(of)?;
+        {
+            let mut put_away = self.put_away.lock().await;
+            if !put_away.contains(&of.id) {
+                api.put_away(&of.id).await?;
+                put_away.insert(of.id.clone());
+                // Made by a forkd that ended before it could tell of them.
+                let made = api.made(&of.id, call).await?;
+                if !made.is_empty() {
+                    return Ok(made);
+                }
+            }
+        }
+        api.fork(of, call, wanted).await
+    }
+
+    /// The machine `id`, if it is a copy of `caller`.
     async fn copy_of(&self, caller: &Placed, id: &str) -> Result<Placed, Status> {
-        let api = self.as_if(&caller.id)?;
-        let get = machine::GetRequest {
-            machine: id.to_owned(),
-        };
-        let found = api.machine.clone().get(get).await?.into_inner();
+        let found = self.as_if(caller)?.machine(id).await?;
         match label(&found, OF) == Some(&caller.id) {
             true => Ok(found),
             false => Err(Status::not_found("it is no copy of this machine")),
         }
     }
 
-    async fn removed(&self, api: &Services, machine: &Placed) -> Result<(), Status> {
-        let id = &machine.id;
-        let began = Instant::now();
-        loop {
-            let remove = machine::RemoveRequest {
-                machine: id.clone(),
-            };
-            match api.machine.clone().remove(remove).await {
-                Ok(_) => break,
-                Err(status) if status.code() == Code::NotFound => break,
-                Err(status) if began.elapsed() > Duration::from_secs(30) => return Err(status),
-                Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
-            }
-        }
-        for disk in disks(machine) {
-            self.disk_removed(api, &disk).await;
-        }
-        Ok(())
-    }
-
-    /// Ends `id` and all that was made from it, until there is none: one
-    /// that forks meanwhile is found the next time round.
-    async fn kill(&self, caller: &Placed, id: &str) -> Result<(), Status> {
-        let first = self.copy_of(caller, id).await?;
-        let api = self.as_if(&caller.id)?;
-        let mut family = HashSet::from([first.id.clone()]);
-        loop {
-            let all = api
-                .machine
-                .clone()
-                .list(machine::ListRequest::default())
-                .await?
-                .into_inner()
-                .machines;
-            loop {
-                let before = family.len();
-                for machine in &all {
-                    if label(machine, OF).is_some_and(|of| family.contains(of)) {
-                        family.insert(machine.id.clone());
-                    }
-                }
-                if family.len() == before {
-                    break;
-                }
-            }
-            let there: Vec<&Placed> = all
-                .iter()
-                .filter(|machine| family.contains(&machine.id))
-                .collect();
-            if there.is_empty() {
-                return Ok(());
-            }
-            for machine in &there {
-                let stop = machine::StopRequest {
-                    machine: machine.id.clone(),
-                    force: Some(true),
-                    grace: None,
-                };
-                // One that ended of itself is removed all the same.
-                let _ = api.machine.clone().stop(stop).await;
-            }
-            for machine in there {
-                self.removed(&api, machine).await?;
-            }
-        }
-    }
-
-    async fn say(&self, caller: &Placed, word: &str) -> Result<(), Status> {
-        let mut labels = caller.labels.clone();
-        labels.insert(SAID.to_owned(), word.to_owned());
-        let update = machine::UpdateRequest {
-            machine: caller.id.clone(),
-            described: Some(model::Described {
-                labels: Some(model::Labels { labels }),
-                ..Default::default()
-            }),
+    /// How the copy `id` of `caller` ended, if it has.
+    async fn how(&self, caller: &Placed, id: &str) -> Said {
+        let copy = match self.copy_of(caller, id).await {
+            Ok(copy) => copy,
+            Err(status) => return refusal(&status),
         };
-        let api = self.as_if(&caller.id)?;
-        api.machine.clone().update(update).await.map(|_| ())
+        if !over(&copy) {
+            return (StatusCode::ACCEPTED, String::new());
+        }
+        let how = match &copy.ended {
+            Some(placed::Ended::Code(code)) => code.to_string(),
+            Some(placed::Ended::Signal(signal)) => signal.clone(),
+            None => String::from("never ran"),
+        };
+        let said = label(&copy, SAID).unwrap_or_default();
+        (StatusCode::OK, format!("{how}\n{said}"))
     }
 
     async fn answered(self: Arc<Self>, request: Request<Incoming>, from: IpAddr) -> Said {
@@ -539,77 +193,63 @@ impl Forkd {
                 .filter_map(|pair| pair.split_once('='))
                 .find(|(key, _)| *key == name)
                 .map(|(_, value)| value.to_owned())
-                .unwrap_or_default()
         };
         let caller = match self.caller(from).await {
             Ok(caller) => caller,
             Err(status) => return refusal(&status),
         };
-        let done = |done: Result<(), Status>| match done {
-            Ok(()) => (StatusCode::OK, String::new()),
-            Err(status) => refusal(&status),
-        };
+        let call = given("call").unwrap_or_default();
+        let machine = given("machine").unwrap_or_default();
+        let forking = (caller.id.clone(), format!("fork {call}"));
         match (request.method(), request.uri().path()) {
             (&Method::GET, "/me") => (StatusCode::OK, caller.id),
-            (&Method::POST, "/fork") => {
-                let call = given("call");
-                let copies = given("copies").parse().unwrap_or(1);
-                if call.is_empty() || !(1..=MOST_COPIES).contains(&copies) {
-                    let why = format!("a call has a name, and makes 1 to {MOST_COPIES} copies");
-                    return (StatusCode::BAD_REQUEST, why);
-                }
-                match self.told(&caller, &call) {
-                    Some(said) => said,
-                    None => self.begin(caller, call, copies),
-                }
+            // It is what the call it asks about has made: a copy.
+            (_, "/fork") if label(&caller, CALL) == Some(&call) => {
+                let nth = label(&caller, NTH).unwrap_or_default();
+                (StatusCode::OK, format!("copy {nth}"))
             }
             (&Method::GET, "/fork") => self
-                .told(&caller, &given("call"))
+                .told(&forking)
                 .unwrap_or((StatusCode::NOT_FOUND, String::from("no such call"))),
-            (&Method::GET, "/wait") => match self.copy_of(&caller, &given("machine")).await {
-                Err(status) => refusal(&status),
-                Ok(copy) if !over(&copy) => (StatusCode::ACCEPTED, String::new()),
-                Ok(copy) => match &copy.ended {
-                    Some(ended) => {
-                        let how = match ended {
-                            placed::Ended::Code(code) => code.to_string(),
-                            placed::Ended::Signal(signal) => signal.clone(),
-                        };
-                        let said = label(&copy, SAID).unwrap_or_default();
-                        (StatusCode::OK, format!("{how}\n{said}"))
-                    }
-                    None => {
-                        let why = copy.called_off.map(|off| off.why).unwrap_or_default();
-                        (StatusCode::OK, format!("never ran\n{why}"))
-                    }
-                },
-            },
-            (&Method::POST, "/reap") => {
-                let reaped = async {
-                    let copy = match self.copy_of(&caller, &given("machine")).await {
-                        Ok(copy) => copy,
-                        Err(status) if status.code() == Code::NotFound => return Ok(()),
-                        Err(status) => return Err(status),
-                    };
-                    if !over(&copy) {
-                        return Err(Status::failed_precondition("it still runs"));
-                    }
-                    let api = self.as_if(&caller.id)?;
-                    let forkd = Arc::clone(&self);
-                    tokio::spawn(async move {
-                        if let Err(status) = forkd.removed(&api, &copy).await {
-                            eprintln!("{} is left: {status}", copy.id);
-                        }
-                    });
-                    Ok(())
+            (&Method::POST, "/fork") => {
+                let copies = given("copies").and_then(|copies| copies.parse().ok());
+                let each = given("each").map(|each| each.parse::<u32>());
+                let (Some(copies), Ok(each), false) = (
+                    copies.filter(|copies| (1..=MOST_COPIES).contains(copies)),
+                    each.transpose(),
+                    call.is_empty(),
+                ) else {
+                    let why = format!("a call has a name, and makes 1 to {MOST_COPIES} copies");
+                    return (StatusCode::BAD_REQUEST, why);
                 };
-                done(reaped.await)
+                let wanted = Wanted { copies, each };
+                self.begin(forking, |forkd| async move {
+                    match forkd.fork(&caller, &call, wanted).await {
+                        Ok(made) => (StatusCode::OK, format!("original {}", made.join(" "))),
+                        Err(status) => refusal(&status),
+                    }
+                })
             }
-            (&Method::POST, "/kill") => done(self.kill(&caller, &given("machine")).await),
+            (&Method::GET, "/wait") => self.how(&caller, &machine).await,
+            (&Method::POST, "/kill") => {
+                let asked = (caller.id.clone(), format!("kill {machine}"));
+                self.begin(asked, |forkd| async move {
+                    let copy = match forkd.copy_of(&caller, &machine).await {
+                        Ok(copy) => copy,
+                        Err(status) => return refusal(&status),
+                    };
+                    match forkd.as_if(&caller) {
+                        Ok(api) => done(api.ended(&copy).await),
+                        Err(status) => refusal(&status),
+                    }
+                })
+            }
             (&Method::POST, "/say") => {
                 let body = Limited::new(request.into_body(), MOST_SAID).collect().await;
-                match body.map(|body| String::from_utf8(body.to_bytes().to_vec())) {
-                    Ok(Ok(word)) => done(self.say(&caller, &word).await),
+                let word = body.map(|body| String::from_utf8(body.to_bytes().to_vec()));
+                match (word, self.as_if(&caller)) {
+                    (Ok(Ok(word)), Ok(api)) => done(api.said(&caller, &word).await),
+                    (Ok(Ok(_)), Err(status)) => refusal(&status),
                     _ => (StatusCode::BAD_REQUEST, String::from("a word is short text")),
                 }
             }
@@ -636,7 +276,8 @@ async fn main() -> anyhow::Result<()> {
         services: api.reach(Some(proof.clone())).await?,
         proof,
         worker: HostedClient::new(virtax_program::unix_channel(worker)),
-        calls: Mutex::default(),
+        begun: Mutex::default(),
+        put_away: tokio::sync::Mutex::default(),
     });
     let listener = tokio::net::TcpListener::bind(SocketAddr::new(listen, PORT)).await?;
     println!("forkd listens on {listen}:{PORT}");

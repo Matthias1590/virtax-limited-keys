@@ -680,6 +680,10 @@ fn a_key_under_a_key_is_narrower_counts_for_both_and_goes_with_it() {
     assert_eq!(refused(fork(&mut state, "grandchild", "m5")), NO_KEY);
     assert_eq!(refused(fork(&mut state, "child", "m5")), NO_KEY);
     assert!(reached(&state, "a", "m3"), "what it had is its parent's");
+    assert_eq!(used(&state, "a").machines, 3, "and counts for it still");
+    let owns = |state: &State, id: &str| owner(state, id).map(|key| key.id.clone());
+    assert_eq!(owns(&state, "m1"), Some(of("a")));
+    assert_eq!(owns(&state, "m3"), None, "nobody acts for it");
     done(apply_to(
         &mut state,
         plain(Change::RevokeKey(proto::RevokeKey {
@@ -974,7 +978,7 @@ fn over_long_random_runs_no_key_passes_a_limit_or_touches_what_it_does_not_reach
             let mut owned = BTreeSet::new();
             for one in &keys {
                 assert_eq!(over(&state, one), None, "seed {seed}, step {step}");
-                for id in kept(&state, one).iter().flat_map(|kept| &kept.owns) {
+                for id in kept(&state, one).iter().flat_map(|kept| kept.owns.iter().chain(&kept.left)) {
                     assert!(
                         there(&state, id) || !(lets_go && *one == key),
                         "seed {seed}, step {step}: {id} is gone"

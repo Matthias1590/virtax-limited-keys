@@ -103,6 +103,11 @@ impl Services {
         Ok(Self::over(self.route.clone(), carry))
     }
 
+    /// The same API, asked with another proof.
+    pub fn with(&self, proof: Proof) -> Self {
+        Self::over(self.route.clone(), Carry::new(Some(proof)))
+    }
+
     pub fn waiting(&self) -> tokio::sync::watch::Receiver<Waiting> {
         self.route.waiting()
     }

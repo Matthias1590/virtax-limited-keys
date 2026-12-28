@@ -468,6 +468,10 @@ message KeptKey {
   // From rules 14, for a key with limits: the ids of the machines, disks and
   // points made with it that are still there, in order.
   repeated string owns = 3;
+  // From rules 14: what came to it from keys under it that were revoked. The
+  // key reaches it and it counts as its own, but nothing is done with the key
+  // for such a machine at that machine's own word.
+  repeated string left = 4;
 }
 
 message KeptSession {

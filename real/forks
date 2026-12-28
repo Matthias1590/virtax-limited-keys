@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# real/forks <directory>: on the cluster real/up made with FORKD, machines with the programs fork-try and mfork of
+# that directory, held to a limited key; what they show of fork, wait and kill; and that a forkd killed in the middle
+# leaves nothing behind.
+set -euo pipefail
+. "${REAL_DIR:-$HOME/virtax-real}/env"
+programs=$1
+most=${MOST:-5}
+
+for _ in $(seq 60); do vx machine list >/dev/null 2>&1 && break; sleep 1; done
+running() {
+    for _ in $(seq 100); do
+        [ "$(vx machine get "$1" --json | jq -r .phase)" = running ] && return
+        sleep 0.2
+    done
+    return 1
+}
+network=$(vx network create --name forks --json | jq -r .id)
+disk=$(vx disk from-image docker.io/library/busybox:1.37 --name forks --json | jq -r .id)
+vx disk wait "$disk" >/dev/null
+template=$(vx machine create "$disk" --name forks --memory 128M --net "eth0=$network" --command /bin/sh --json -- \
+    -c 'until [ -e /run-this ]; do sleep 0.05; done; . /run-this' | jq -r .id)
+running "$template"
+for program in fork-try mfork; do
+    vx machine exec "$template" --no-terminal --input -- sh -c "cat >/bin/$program && chmod +x /bin/$program" \
+        <"$programs/$program"
+done
+point=$(vx machine capture "$template" --json | jq -r .id)
+vx point wait "$point" >/dev/null
+source=$(vx point get "$point" --json | jq -r '.disks[] | select(.name == "boot") | .disk')
+operator=$VIRTAX_API_KEY
+
+# begin <script>: a machine that runs it, made with a new key that lets it come to $most machines; sets key, machine.
+begin() {
+    local made disk
+    # Newer rules are agreed on a little after every node runs what knows them.
+    for _ in $(seq 90); do
+        made=$(VIRTAX_API_KEY=$operator vx key create --from-point "$point" --network "$network" --machines "$most" \
+            --cpus "$most" --memory 4G --storage 400G --json 2>/dev/null) && break
+        sleep 1
+    done
+    key=$(jq -r .key.id <<<"$made")
+    VIRTAX_API_KEY=$(jq -r .secret <<<"$made")
+    disk=$(vx disk copy "$source" --json | jq -r .id)
+    vx disk wait "$disk" >/dev/null
+    machine=$(vx machine create "$disk" --point "$point" --net "eth0=$network" --json | jq -r .id)
+    running "$machine"
+    vx machine exec "$machine" --no-terminal --input -- sh -c 'cat >/run-that && mv /run-that /run-this' <<<"$1"
+}
+said() { timeout 5 vx machine logs "$machine" 2>&1 || true; }
+# until_said <text> <seconds>
+until_said() {
+    for _ in $(seq "$2"); do
+        said | grep -q "$1" && return
+        sleep 1
+    done
+    echo "real/forks: \"$1\" was not said in $2 s"
+    said
+    vx machine list --json | jq -c '.[] | [.id, .phase, .labels]' || vx machine list
+    return 1
+}
+# alone: nothing is left of the key but its first machine and that one's disk
+alone() {
+    for _ in $(seq 40); do
+        machines=$(vx machine list --json | jq '[.. | .id? // empty | select(startswith("mch_"))] | unique | length')
+        disks=$(vx disk list --json | jq '[.. | .id? // empty | select(startswith("dsk_"))] | unique | length')
+        points=$(vx point list --json | jq '[.. | .id? // empty | select(startswith("pnt_"))] | unique | length')
+        [ "$machines $disks $points" = "$1" ] && return
+        sleep 0.5
+    done
+    echo "real/forks: left are $machines machines, $disks disks and $points points, not $1"
+    vx machine list; vx disk list; vx point list
+    return 1
+}
+
+echo "== fork, wait and kill"
+begin "exec /bin/fork-try $most ${ROUNDS:-10}"
+until_said 'fork-try: ' 180
+said
+said | grep -q 'fork-try: held'
+# Its own disk, and that of the point it was made from.
+alone "1 2 1"
+
+echo "== forkd is killed again and again, whatever it does"
+begin "exec /bin/fork-try $most ${ROUNDS:-10}"
+for _ in $(seq 12); do
+    sleep "0.$((RANDOM % 9))"
+    sudo pkill -9 -x forkd || true
+    said | grep -q 'fork-try: ' && break
+    sleep 1.5
+done
+until_said 'fork-try: ' 240
+said
+said | grep -q 'fork-try: held'
+alone "1 2 1"
+
+echo "== the key of a fork bomb is revoked"
+begin 'bomb() { while :; do /bin/mfork 2; done; }; bomb'
+sleep 6
+echo "it came to $(vx machine list --json | jq '[.. | .id? // empty | select(startswith("mch_"))] | unique | length') machines of $most"
+export VIRTAX_API_KEY=$operator
+vx key revoke "$key"
+count() { vx machine list --json | jq -c '[.. | .id? // empty | select(startswith("mch_"))] | unique'; }
+before=$(count)
+sleep 5
+[ "$before" = "$(count)" ] && echo "ok: none was made after that"

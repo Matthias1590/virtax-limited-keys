@@ -347,6 +347,7 @@ mod tests {
                 }),
                 hash: hash("shared"),
                 owns: Vec::new(),
+                left: Vec::new(),
             });
         }
         state
@@ -416,6 +417,7 @@ mod tests {
                         }),
                         hash: hash("limited"),
                         owns: Vec::new(),
+                        left: Vec::new(),
                     });
                 Arc::new(state)
             }),
@@ -450,6 +452,7 @@ mod tests {
                 }),
                 hash: hash(id),
                 owns: vec![format!("machine-{id}")],
+                left: vec![format!("left-to-{id}")],
             });
         }
         state
@@ -471,6 +474,7 @@ mod tests {
         assert_eq!(with("all", "machine-all"), None, "made with no limited key");
         assert_eq!(with("all", "machine-b"), None, "made with one that expired");
         assert_eq!(with("all", "nothing"), None);
+        assert_eq!(with("all", "left-to-a"), None, "its own key was revoked");
         assert_eq!(with("a", "machine-a"), key("a"));
         assert_eq!(with("a", "machine-under"), key("under"));
         assert_eq!(with("under", "machine-a"), None, "its parent's machine");
