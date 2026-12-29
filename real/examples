@@ -22,13 +22,16 @@ shown() {
 }
 # Umami, from the archive $UMAMI, whose files go over those of the system in the machine.
 umami() {
-    local copy n ids=() from env2='set -a; HOME=/root; PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; NEXT_TELEMETRY_DISABLED=1; DISABLE_TELEMETRY=1; CI=1; DATABASE_URL=postgresql://umami:umami@localhost:5432/umami; APP_SECRET=demo; set +a; ip link set lo up 2>/dev/null; hostname umami; echo 127.0.0.1 localhost umami >>/etc/hosts; mkdir -p /run/postgresql /dev/shm; chown postgres /run/postgresql'
+    local copy n ids=() program from env2='set -a; HOME=/root; PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; NEXT_TELEMETRY_DISABLED=1; DISABLE_TELEMETRY=1; CI=1; DATABASE_URL=postgresql://umami:umami@localhost:5432/umami; APP_SECRET=demo; set +a; ip link set lo up 2>/dev/null; hostname umami; echo 127.0.0.1 localhost umami >>/etc/hosts; mkdir -p /run/postgresql /dev/shm; chown postgres /run/postgresql'
     template docker.io/library/ubuntu:24.04 4096M "$programs/mfork"
     time vx machine exec "$template" --no-terminal --input -- sh -c 'tar -x -C / --exclude=proc --exclude=sys --exclude=dev --exclude=etc/resolv.conf --exclude=etc/hosts --exclude=run-this; ls /umami; df -h /; nproc; sync; echo 3 >/proc/sys/vm/drop_caches' <"$UMAMI"
-    rm -f "$UMAMI"
+    for program in umami.sh versions.js; do
+        vx machine exec "$template" --no-terminal --input -- sh -c "cat >/umami/$program" <"$here/fork/examples/umami/$program"
+    done
     point=$(vx machine capture "$template" --json | jq -r .id)
     vx point wait "$point" >/dev/null 2>&1
     source=$(vx point get "$point" --json | jq -r '.disks[] | select(.name == "boot") | .disk')
+    vx machine stop --force "$template" >/dev/null 2>&1; vx machine remove "$template" >/dev/null 2>&1 || true
     df -h /; free -m
     mkdir -p pictures
     for try in 1 2; do
@@ -49,6 +52,7 @@ umami() {
         vx machine stop --force "$machine" >/dev/null 2>&1; vx machine remove "$machine" >/dev/null 2>&1 || true
         VIRTAX_API_KEY=$operator
     done
+    for n in pictures/*; do echo "PICTURE $n"; base64 -w 200 "$n"; done
     for many in 1 4; do
         echo "== each starts it itself, $many at once"
         ids=()
@@ -64,7 +68,6 @@ umami() {
         free -m
         for machine in "${ids[@]}"; do vx machine stop --force "$machine" >/dev/null 2>&1; vx machine remove "$machine" >/dev/null 2>&1 || true; done
     done
-    for n in pictures/*; do echo "PICTURE $n"; base64 -w 200 "$n"; done
 }
 for example in "${@}"; do
     echo "== $example"

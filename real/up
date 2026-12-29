@@ -58,6 +58,7 @@ only = [{ from = 30000, to = 32767 }]
 
 [cluster.worker]
 outside = "$card"
+${OVERCOMMIT:+overcommit = $OVERCOMMIT}
 
 [[control]]
 name = "ctl-0"

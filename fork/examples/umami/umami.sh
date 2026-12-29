@@ -19,7 +19,7 @@ if [ "$1" = alone ]; then
     sleep infinity
 fi
 cat /tmp/page.log
-sleep 10
+sleep 55 # until it has written its cache and given its memory back, as it would have while someone reads
 free -m | sed -n 2p
 line fork
 set -- $(mfork 4)
