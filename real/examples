@@ -23,7 +23,7 @@ shown() {
 # Umami, from the archive $UMAMI, whose files go over those of the system in the machine.
 umami() {
     local copy n ids=() program from env2='set -a; HOME=/root; PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; NEXT_TELEMETRY_DISABLED=1; DISABLE_TELEMETRY=1; CI=1; DATABASE_URL=postgresql://umami:umami@localhost:5432/umami; APP_SECRET=demo; set +a; ip link set lo up 2>/dev/null; hostname umami; echo 127.0.0.1 localhost umami >>/etc/hosts; mkdir -p /run/postgresql /dev/shm; chown postgres /run/postgresql'
-    template docker.io/library/ubuntu:24.04 3072M "$programs/mfork"
+    template docker.io/library/ubuntu:24.04 2816M "$programs/mfork"
     time vx machine exec "$template" --no-terminal --input -- sh -c 'tar -x -C / --anchored --exclude=proc --exclude=sys --exclude=dev --exclude=etc/resolv.conf --exclude=etc/hosts --exclude=run-this; ls /umami; df -h /; nproc; sync; echo 3 >/proc/sys/vm/drop_caches' <"$UMAMI"
     for program in umami.sh versions.js page.js; do
         vx machine exec "$template" --no-terminal --input -- sh -c "cat >/umami/$program" <"$here/fork/examples/umami/$program"
@@ -45,7 +45,7 @@ umami() {
     for try in 1; do
         echo "== one start, four copies "
         most=5
-        begin "$env2; exec bash /umami/umami.sh fork" 3072
+        begin "$env2; exec bash /umami/umami.sh fork" 2816
         until_said "original mch" 400 || { vx machine exec "$machine" --no-terminal -- sh -c 'cat /tmp/page.log; tail -20 /tmp/next.log'; free -m; return 1; }
         said; free -m
         n=0
@@ -65,12 +65,13 @@ umami() {
         return
     fi
     for first in 0 2; do
+        sleep 30
         echo "== each starts it itself, two at once"
         ids=()
         from=$(date +%s%3N)
         for n in $first $((first + 1)); do
             most=1
-            begin "$env2; exec bash /umami/umami.sh alone $n" 3072
+            begin "$env2; exec bash /umami/umami.sh alone $n" 2816
             VIRTAX_API_KEY=$operator
             ids+=("$machine")
         done

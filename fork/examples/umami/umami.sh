@@ -21,6 +21,8 @@ fi
 cat /tmp/page.log
 sleep 55 # until it has written its cache and given its memory back, as it would have while someone reads
 free -m | sed -n 2p
+sync; echo 1 >/proc/sys/vm/drop_caches; sleep 20 # files it has read needn't be copied: they are on the disk
+free -m | sed -n 2p
 line fork
 set -- $(mfork 4)
 if [ "$1" = copy ]; then
