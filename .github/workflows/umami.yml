@@ -15,6 +15,9 @@ defaults:
 
 jobs:
   umami:
+    strategy:
+      fail-fast: false
+      matrix: { part: [fork, four] }
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     env:
@@ -44,7 +47,7 @@ jobs:
           key: umami-${{ hashFiles('fork/examples/umami/Dockerfile', 'fork/examples/umami/prepare', 'fork/examples/umami/start', 'fork/examples/umami/page.js') }}
       - run: MFORKD=ours/mforkd real/up ours
         env: { POOL: 24GiB, OVERCOMMIT: '"disabled"', PUT_AWAY: 8GiB }
-      - run: UMAMI=~/umami.tar cpus=2 real/examples ours umami
+      - run: PART=${{ matrix.part }} UMAMI=~/umami.tar cpus=2 real/examples ours umami
       - if: failure()
         run: |
           sudo cat /var/lib/virtax/services/host/mforkd/log | tail -50
