@@ -1,0 +1,41 @@
+# A real app, started once and copied, against starting it each time: fork/examples/umami on real virtual machines.
+name: umami
+
+on:
+  push:
+    branches: ["try/umami*"]
+
+permissions:
+  contents: read
+  actions: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  umami:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: gh run download "$(cat real/built-by)" -n ours -D ours && chmod +x ours/*
+      - name: Umami as an archive
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          cd fork/examples/umami && mkdir src
+          curl -fsSL https://codeload.github.com/umami-software/umami/tar.gz/refs/tags/v3.5.1 | tar -xz -C src --strip-components=1
+          docker build -t umami . 2>&1 | grep "@ \|ERROR\|DONE\|dev/cache"
+          docker export "$(docker create umami)" >~/umami.tar
+          docker system prune -af >/dev/null; ls -lh ~/umami.tar; df -h /
+      - run: MFORKD=ours/mforkd real/up ours
+        env: { POOL: 24GiB }
+      - run: UMAMI=~/umami.tar cpus=2 real/examples ours umami
+      - if: failure()
+        run: |
+          sudo cat /var/lib/virtax/services/host/mforkd/log | tail -50
+          free -m; df -h /; sudo dmesg | tail -20
+          sudo journalctl -u 'virtax-worker*' -o short-precise --no-pager | cut -c 1-300 | grep -v lsm_tree | tail -100

@@ -1,0 +1,5 @@
+# Sourced: starts the database and the development server.
+export PATH=$PATH:/usr/lib/postgresql/16/bin
+su postgres -c "PATH=$PATH; pg_ctl -D /db -w start -l /tmp/db.log -o '-c listen_addresses=localhost -c shared_buffers=32MB' >/dev/null"
+cd /app
+node_modules/.bin/next dev --turbo >/tmp/next.log 2>&1 &

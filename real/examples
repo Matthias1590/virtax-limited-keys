@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# real/examples <directory> [leak|lock]...: on the cluster real/up made with MFORKD, the examples in fork/examples.
+# real/examples <directory> [leak|lock|umami]...: on the cluster real/up made with MFORKD, the examples in fork/examples.
 set -euo pipefail
 . "${REAL_DIR:-$HOME/virtax-real}/env"
 programs=$1
@@ -20,6 +20,52 @@ shown() {
     cat tree
     [ -z "$failed" ]
 }
+# Umami, from the archive $UMAMI, whose files go over those of the system in the machine.
+umami() {
+    local copy n ids=() from env2='set -a; HOME=/root; PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; NEXT_TELEMETRY_DISABLED=1; DISABLE_TELEMETRY=1; CI=1; DATABASE_URL=postgresql://umami:umami@localhost:5432/umami; APP_SECRET=demo; set +a; ip link set lo up 2>/dev/null; hostname umami; echo 127.0.0.1 localhost umami >>/etc/hosts; mkdir -p /run/postgresql /dev/shm; chown postgres /run/postgresql'
+    template docker.io/library/ubuntu:24.04 4096M "$programs/mfork"
+    time vx machine exec "$template" --no-terminal --input -- sh -c 'tar -x -C / --exclude=proc --exclude=sys --exclude=dev --exclude=etc/resolv.conf --exclude=etc/hosts --exclude=run-this; ls /umami; df -h /; nproc; sync; echo 3 >/proc/sys/vm/drop_caches' <"$UMAMI"
+    rm -f "$UMAMI"
+    point=$(vx machine capture "$template" --json | jq -r .id)
+    vx point wait "$point" >/dev/null 2>&1
+    source=$(vx point get "$point" --json | jq -r '.disks[] | select(.name == "boot") | .disk')
+    df -h /; free -m
+    mkdir -p pictures
+    for try in 1 2; do
+        echo "== one start, four copies ($try)"
+        most=5
+        begin "$env2; exec bash /umami/umami.sh fork" 4096
+        until_said "original mch" 400 || { vx machine exec "$machine" --no-terminal -- sh -c 'cat /tmp/page.log; tail -20 /tmp/next.log'; free -m; return 1; }
+        said; free -m
+        n=0
+        for copy in $(said | grep -o 'original .*' | cut -d' ' -f2-); do
+            for _ in $(seq 300); do vx machine exec "$copy" --no-terminal -- test -e /tmp/when 2>/dev/null && break; sleep 0.5; done
+            vx machine exec "$copy" --no-terminal -- cat /tmp/after.png >"pictures/copy-$n.png" || true
+            n=$((n + 1))
+        done
+        for copy in $(said | grep -o 'original .*' | cut -d' ' -f2-); do vx machine exec "$copy" --no-terminal -- sh -c 'cat /tmp/page.log; touch /tmp/taken' || true; done
+        until_said " done" 120 || true
+        said; free -m
+        vx machine stop --force "$machine" >/dev/null 2>&1; vx machine remove "$machine" >/dev/null 2>&1 || true
+        VIRTAX_API_KEY=$operator
+    done
+    for many in 1 4; do
+        echo "== each starts it itself, $many at once"
+        ids=()
+        from=$(date +%s%3N)
+        for n in $(seq 0 $((many - 1))); do
+            most=1
+            begin "$env2; exec bash /umami/umami.sh alone $n" 4096
+            VIRTAX_API_KEY=$operator
+            ids+=("$machine")
+        done
+        echo "asked from $from to $(date +%s%3N)"
+        for machine in "${ids[@]}"; do until_said " done" 500 || true; said; done
+        free -m
+        for machine in "${ids[@]}"; do vx machine stop --force "$machine" >/dev/null 2>&1; vx machine remove "$machine" >/dev/null 2>&1 || true; done
+    done
+    for n in pictures/*; do echo "PICTURE $n"; base64 -w 200 "$n"; done
+}
 for example in "${@}"; do
     echo "== $example"
     case $example in
@@ -34,6 +80,10 @@ for example in "${@}"; do
         template docker.io/library/postgres:17 512M "$programs/mfork" "$here/fork/examples/lock.sh"
         most=4
         begin "$env; exec bash /bin/lock.sh"
+        ;;
+    umami)
+        umami
+        continue
         ;;
     esac
     shown "$example"

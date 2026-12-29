@@ -18,7 +18,7 @@ template() {
     network=$(vx network create --name forks --json | jq -r .id)
     disk=$(vx disk from-image "$image" --name forks --json | jq -r .id)
     vx disk wait "$disk" >/dev/null 2>&1
-    template=$(vx machine create "$disk" --name forks --memory "$memory" --net "eth0=$network" --command /bin/sh \
+    template=$(vx machine create "$disk" --name forks --memory "$memory" ${cpus:+--cpus "$cpus"} --net "eth0=$network" --command /bin/sh \
         --json -- -c 'until [ -e /run-this ]; do sleep 0.05; done; . /run-this' | jq -r .id)
     running "$template"
     for program in "$@"; do
@@ -36,7 +36,7 @@ begin() {
     # Newer rules are agreed on a little after every node runs what knows them.
     for _ in $(seq 90); do
         made=$(VIRTAX_API_KEY=$operator vx key create --from-point "$point" --network "$network" --machines "$most" \
-            --cpus "$most" --memory "$((most * ${2:-1024}))M" --storage "$((900 + most * 20))G" --json 2>/dev/null) && break
+            --cpus "$((most * ${cpus:-1}))" --memory "$((most * ${2:-1024}))M" --storage "$((900 + most * 20))G" --json 2>/dev/null) && break
         sleep 1
     done
     key=$(jq -r .key.id <<<"$made")
