@@ -40,6 +40,7 @@ sudo sysctl -qw net.ipv4.conf.all.rp_filter=2
 sudo iptables -I FORWARD -s 10.64.0.0/10 -j ACCEPT
 sudo iptables -I FORWARD -d 10.64.0.0/10 -j ACCEPT
 
+put_away=${PUT_AWAY:+"put_away = { file = '/var/lib/virtax/put-away', size = '$PUT_AWAY', keep = '5GiB' }"}
 cat >cluster.toml <<TOML
 [release]
 url = "$from"
@@ -59,6 +60,7 @@ only = [{ from = 30000, to = 32767 }]
 [cluster.worker]
 outside = "$card"
 ${OVERCOMMIT:+overcommit = $OVERCOMMIT}
+$put_away
 
 [[control]]
 name = "ctl-0"

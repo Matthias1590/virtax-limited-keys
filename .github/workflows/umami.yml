@@ -43,7 +43,7 @@ jobs:
           path: ~/umami.tar
           key: umami-${{ hashFiles('fork/examples/umami/Dockerfile', 'fork/examples/umami/prepare', 'fork/examples/umami/start', 'fork/examples/umami/page.js') }}
       - run: MFORKD=ours/mforkd real/up ours
-        env: { POOL: 24GiB, OVERCOMMIT: '"disabled"' }
+        env: { POOL: 24GiB, OVERCOMMIT: '"disabled"', PUT_AWAY: 8GiB }
       - run: UMAMI=~/umami.tar cpus=2 real/examples ours umami
       - if: failure()
         run: |
