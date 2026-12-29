@@ -14,7 +14,7 @@ const find = dir => fs.readdirSync(dir, { recursive: true }).map(f => `${dir}/${
   const page = await browser.newPage({ viewport: { width: 1200, height: 750 } });
   page.setDefaultTimeout(+process.env.WAIT || 400000);
   for (const what of ['pageerror', 'crash', 'requestfailed']) page.on(what, x => say(what, String(x?.stack ?? x?.url?.() ?? '').slice(0, 300)));
-  page.on('console', m => m.type() === 'error' && say('console', m.text().slice(0, 300)));
+  page.on('console', m => m.type() === 'error' && Promise.all(m.args().map(a => a.evaluate(x => String(x?.stack ?? x)).catch(String))).then(a => say('console', a.join(' ').slice(0, 500))));
   await page.route('**/icons.duckduckgo.com/**', r => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" fill="#2680eb"/></svg>' }));
   while (!(await fetch(`${here}/api/heartbeat`).then(r => r.ok, () => false))) await sleep(100);
   say('server');

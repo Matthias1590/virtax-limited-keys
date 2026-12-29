@@ -17,6 +17,6 @@ RUN printf 'strictDepBuilds: false\n' >>pnpm-workspace.yaml \
     && sed -i 's#useTypeScriptCli: true,#useTypeScriptCli: true, turbopackFileSystemCacheForDev: true,#' next.config.ts \
     && pnpm install --frozen-lockfile && rm -rf /root/.local/share/pnpm/store /root/.cache
 RUN mkdir -p /pw && cd /pw && if [ -d /given/pw ]; then mv /given/pw node_modules; mv /given/ch /pw/ch; else \
-    npm init -y >/dev/null && npm install playwright-core@1.56.1 && PLAYWRIGHT_BROWSERS_PATH=/pw/ch npx playwright-core install --only-shell chromium; fi
+    npm init -y >/dev/null && npm install playwright-core@1.66.1 && PLAYWRIGHT_BROWSERS_PATH=/pw/ch npx playwright-core install --only-shell chromium; fi
 COPY prepare start page.js versions.js umami.sh /umami/
 RUN bash /umami/prepare
