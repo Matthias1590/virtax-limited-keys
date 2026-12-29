@@ -23,7 +23,7 @@ const find = dir => fs.readdirSync(dir, { recursive: true }).map(f => `${dir}/${
   await page.addInitScript(t => localStorage.setItem('umami.auth', JSON.stringify(t)), token);
   await page.goto(`${here}/websites/${site.id}?date=30day`);
   await page.waitForSelector('canvas').catch(async e => { say('there is', (await page.evaluate(() => document.body.innerText).catch(String)).slice(0, 600)); throw e; });
-  await page.waitForLoadState('networkidle');
+  await page.waitForFunction(() => /Visitors\s+[\d.]+k/.test(document.body.innerText)); // the numbers, and the chart
   say('page');
   const shot = async () => (await page.screenshot({ clip: { x: 260, y: 160, width: 940, height: 590 } })).toString('base64');
   await sleep(1000);

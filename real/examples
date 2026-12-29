@@ -25,7 +25,7 @@ umami() {
     local copy n ids=() program from env2='set -a; HOME=/root; PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; NEXT_TELEMETRY_DISABLED=1; DISABLE_TELEMETRY=1; CI=1; DATABASE_URL=postgresql://umami:umami@localhost:5432/umami; APP_SECRET=demo; set +a; ip link set lo up 2>/dev/null; hostname umami; echo 127.0.0.1 localhost umami >>/etc/hosts; mkdir -p /run/postgresql /dev/shm; chown postgres /run/postgresql'
     template docker.io/library/ubuntu:24.04 3072M "$programs/mfork"
     time vx machine exec "$template" --no-terminal --input -- sh -c 'tar -x -C / --anchored --exclude=proc --exclude=sys --exclude=dev --exclude=etc/resolv.conf --exclude=etc/hosts --exclude=run-this; ls /umami; df -h /; nproc; sync; echo 3 >/proc/sys/vm/drop_caches' <"$UMAMI"
-    for program in umami.sh versions.js; do
+    for program in umami.sh versions.js page.js; do
         vx machine exec "$template" --no-terminal --input -- sh -c "cat >/umami/$program" <"$here/fork/examples/umami/$program"
     done
     # Begun anew, so that what it is copied from holds little memory.
@@ -64,19 +64,18 @@ umami() {
     for n in pictures/*; do echo "PICTURE $n"; base64 -w 200 "$n"; done
         return
     fi
-    for many in 4; do
-        sleep 20
-        echo "== each starts it itself, $many at once"
+    for first in 0 2; do
+        echo "== each starts it itself, two at once"
         ids=()
         from=$(date +%s%3N)
-        for n in $(seq 0 $((many - 1))); do
+        for n in $first $((first + 1)); do
             most=1
             begin "$env2; exec bash /umami/umami.sh alone $n" 3072
             VIRTAX_API_KEY=$operator
             ids+=("$machine")
         done
         echo "asked from $from to $(date +%s%3N)"
-        for machine in "${ids[@]}"; do until_said " done" 900 || true; said; done
+        for machine in "${ids[@]}"; do until_said " done" 400 || true; said; done
         free -m
         for machine in "${ids[@]}"; do vx machine stop --force "$machine" >/dev/null 2>&1; vx machine remove "$machine" >/dev/null 2>&1 || true; done
     done

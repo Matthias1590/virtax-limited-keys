@@ -17,7 +17,7 @@ jobs:
   umami:
     strategy:
       fail-fast: false
-      matrix: { part: [fork, four] }
+      matrix: { part: [fork, pairs] }
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     env:
@@ -31,8 +31,9 @@ jobs:
         with:
           path: ~/umami.tar
           key: umami-${{ hashFiles('fork/examples/umami/Dockerfile', 'fork/examples/umami/prepare', 'fork/examples/umami/start', 'fork/examples/umami/page.js') }}
+          restore-keys: umami-
       - name: Umami as an archive
-        if: steps.archive.outputs.cache-hit != 'true'
+        if: steps.archive.outputs.cache-matched-key == ''
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
           cd fork/examples/umami && mkdir src
@@ -41,7 +42,7 @@ jobs:
           docker export "$(docker create umami)" >~/umami.tar
           docker system prune -af >/dev/null; ls -lh ~/umami.tar; df -h /
       - uses: actions/cache/save@v5
-        if: steps.archive.outputs.cache-hit != 'true'
+        if: steps.archive.outputs.cache-matched-key == ''
         with:
           path: ~/umami.tar
           key: umami-${{ hashFiles('fork/examples/umami/Dockerfile', 'fork/examples/umami/prepare', 'fork/examples/umami/start', 'fork/examples/umami/page.js') }}
