@@ -30,7 +30,9 @@ umami() {
     done
     # Begun anew, so that what it is copied from holds little memory.
     vx machine exec "$template" --no-terminal -- sync
-    vx machine stop "$template" >/dev/null && vx machine start "$template" >/dev/null && running "$template"
+    vx machine stop --force "$template" >/dev/null
+    for _ in $(seq 100); do vx machine start "$template" >/dev/null 2>&1 && break; sleep 0.3; done
+    running "$template"
     sleep 5
     point=$(vx machine capture "$template" --json | jq -r .id)
     vx point wait "$point" >/dev/null 2>&1

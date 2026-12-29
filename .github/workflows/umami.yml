@@ -49,4 +49,4 @@ jobs:
         run: |
           sudo cat /var/lib/virtax/services/host/mforkd/log | tail -50
           free -m; df -h /; sudo dmesg | grep -v apparmor | tail -20
-          sudo journalctl -u 'virtax-worker*' -o short-precise --no-pager | cut -c 1-300 | grep -v 'lsm_tree\|granted a segment' | tail -60
+          sudo journalctl -u 'virtax-worker*' -o short-precise --no-pager | cut -c 1-300 | grep -v 'lsm_tree\|granted a segment' | tail -15
