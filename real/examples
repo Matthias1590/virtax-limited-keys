@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# real/examples <directory> [leak|lock]...: on the cluster real/up made with MFORKD, the examples in fork/examples.
+set -euo pipefail
+. "${REAL_DIR:-$HOME/virtax-real}/env"
+programs=$1
+shift
+. "$(dirname "$0")/machines.sh"
+here=$(realpath "$(dirname "$0")/..")
+env='export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/lib/postgresql/17/bin PGDATA=/var/lib/postgresql/data PG_MAJOR=17 HOME=/root LANG=C.UTF-8'
+
+shown() {
+    local top failed=
+    "$programs/forktop" --record >tree &
+    top=$!
+    until_said "$1 is done" 400 || failed=yes
+    sleep 2
+    kill $top
+    said
+    echo "-- the tree"
+    cat tree
+    [ -z "$failed" ]
+}
+for example in "${@}"; do
+    echo "== $example"
+    case $example in
+    leak)
+        rm -rf app && cp -r "$here/fork/examples" app
+        (cd app && npm init -y >/dev/null && npm install --silent express@5 express-session@1 && tar -cf ../example.tar .)
+        template docker.io/library/node:22-slim 1536M "$programs/mfork" "$PWD/example.tar"
+        most=2
+        begin "$env; mkdir /example; tar -xf /bin/example.tar -C /example; exec bash /example/leak.sh" 1536
+        ;;
+    lock)
+        template docker.io/library/postgres:17 512M "$programs/mfork" "$here/fork/examples/lock.sh"
+        most=4
+        begin "$env; exec bash /bin/lock.sh"
+        ;;
+    esac
+    shown "$example"
+    away
+done
