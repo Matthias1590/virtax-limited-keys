@@ -12,7 +12,9 @@ const find = dir => fs.readdirSync(dir, { recursive: true }).map(f => `${dir}/${
 (async () => {
   const browser = await chromium.launch({ executablePath: find('/pw/ch'), args: ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage'] });
   const page = await browser.newPage({ viewport: { width: 1200, height: 750 } });
-  page.setDefaultTimeout(400000);
+  page.setDefaultTimeout(+process.env.WAIT || 400000);
+  for (const what of ['pageerror', 'crash', 'requestfailed']) page.on(what, x => say(what, String(x?.stack ?? x?.url?.() ?? '').slice(0, 300)));
+  page.on('console', m => m.type() === 'error' && say('console', m.text().slice(0, 300)));
   await page.route('**/icons.duckduckgo.com/**', r => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" fill="#2680eb"/></svg>' }));
   while (!(await fetch(`${here}/api/heartbeat`).then(r => r.ok, () => false))) await sleep(100);
   say('server');
@@ -20,7 +22,7 @@ const find = dir => fs.readdirSync(dir, { recursive: true }).map(f => `${dir}/${
   const site = (await json('/api/websites', null, token)).data.find(w => /SaaS/.test(w.name));
   await page.addInitScript(t => localStorage.setItem('umami.auth', JSON.stringify(t)), token);
   await page.goto(`${here}/websites/${site.id}?date=30day`);
-  await page.waitForSelector('canvas');
+  await page.waitForSelector('canvas').catch(async e => { say('there is', (await page.evaluate(() => document.body.innerText).catch(String)).slice(0, 600)); throw e; });
   await page.waitForLoadState('networkidle');
   say('page');
   const shot = async () => (await page.screenshot({ clip: { x: 260, y: 160, width: 940, height: 590 } })).toString('base64');
@@ -37,4 +39,4 @@ const find = dir => fs.readdirSync(dir, { recursive: true }).map(f => `${dir}/${
   await page.screenshot({ path: fs.readFileSync('/tmp/changed', 'utf8').trim() });
   say('picture');
   process.exit();
-})().catch(e => { say(String(e)); process.exit(1); });
+})().catch(async e => { say(String(e)); process.exit(1); });

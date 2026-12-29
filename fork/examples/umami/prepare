@@ -11,7 +11,7 @@ su postgres -c "psql umami -f /tmp/password"
 su postgres -c "PATH=$PATH; pg_ctl -D /db -w stop -m fast"
 for time in 1 2; do
     . /umami/start
-    node /umami/page.js /tmp/page.png
+    WAIT=150000 node /umami/page.js /tmp/page.png || { tail -60 /tmp/next.log; free -m; ps axo rss,args --sort=-rss | head -8; exit 1; }
     sleep 45 # it writes its cache when it has nothing to do
     pkill -TERM -f next-server || true
     for _ in $(seq 30); do pgrep -f next-server >/dev/null || break; sleep 1; done
