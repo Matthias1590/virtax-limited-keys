@@ -8,7 +8,7 @@ const sleep = ms => new Promise(done => setTimeout(done, ms));
 const here = 'http://localhost:3000';
 const json = async (path, body, token) => (await fetch(here + path, { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body),
   headers: { 'content-type': 'application/json', ...(token && { authorization: `Bearer ${token}` }) } })).json();
-const find = dir => fs.readdirSync(dir, { recursive: true }).map(f => `${dir}/${f}`).sort((a, b) => b.endsWith('.real') - a.endsWith('.real')).find(f => /headless[-_]shell(\.real)?$/.test(f) && !fs.statSync(f).isDirectory() && (fs.statSync(f).size > 1e6));
+const find = dir => fs.readdirSync(dir, { recursive: true }).map(f => `${dir}/${f}`).sort((a, b) => b.endsWith('.real') - a.endsWith('.real')).find(f => /\/(chrome-)?headless[-_]shell(\.real)?$/.test(f) && !fs.statSync(f).isDirectory() && (fs.statSync(f).size > 1e6));
 (async () => {
   const browser = await chromium.launch({ executablePath: find('/pw/ch'), args: ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage'] });
   const page = await browser.newPage({ viewport: { width: 1200, height: 750 } });
