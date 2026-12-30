@@ -33,6 +33,7 @@ path = [
   "monitoring/**",
   "README.md",
   "MFORK.md",
+  "limited-keys.mp4",
   "CONTRIBUTING.md",
   ".github/pull_request_template.md",
 ]
