@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# real/share <directory>: on the cluster real/up made, a server shared with a friend by a key with limits: what the
+# friend sees, where it ends, what can be passed on, and what is left when the key is taken back.
+set -euo pipefail
+. "${REAL_DIR:-$HOME/virtax-real}/env"
+programs=$1
+. "$(dirname "$0")/machines.sh"
+
+# told <who> <command>...: says and runs it, and how long it took; sets out and code
+told() {
+    local who=$1 from
+    shift
+    echo "$who \$ $*"
+    from=$(date +%s%3N) code=0
+    out=$("$@" 2>&1) || code=$?
+    printf '%s\n   (%s ms, exit %s)\n' "$out" "$(($(date +%s%3N) - from))" "$code"
+}
+ok() { [ "$code" = 0 ] || { echo "NOT AS EXPECTED: should have worked"; exit 1; }; }
+no() { [ "$code" != 0 ] && grep -qi -- "$1" <<<"$out" || { echo "NOT AS EXPECTED: should have been refused for $1"; exit 1; }; }
+count() { vx machine list --json | ids mch | wc -l; }
+is() { [ "$2" = "$3" ] && echo "ok: $1: $2" || { echo "NOT AS EXPECTED: $1: $2, not $3"; exit 1; }; }
+# one <who> <name>: a machine from the point; it needs a disk of its own first
+one() {
+    disk=$(vx disk copy "$source" --name "$2" --json | jq -r .id) && vx disk wait "$disk" >/dev/null 2>&1
+    told "$1" vx machine create "$disk" --point "$point" --net "eth0=$network" --name "$2"
+}
+key() { # key <flags>...: sets id and secret
+    made=$(vx key create "$@" --from-point "$point" --network "$network" --json)
+    id=$(jq -r .key.id <<<"$made") secret=$(jq -r .secret <<<"$made")
+}
+
+template docker.io/library/ubuntu:24.04 512M "$programs/mfork"
+until key --name first --machines 1 2>/dev/null; do sleep 1; done # the rules are agreed on a little later
+vx key revoke "$id" >/dev/null
+vx machine stop --force "$template" >/dev/null; vx machine remove "$template" >/dev/null
+for mine in website:nginx:1.29-alpine database:redis:8-alpine; do
+    disk=$(vx disk from-image "docker.io/library/${mine#*:}" --name "${mine%%:*}" --json | jq -r .id)
+    vx disk wait "$disk" >/dev/null 2>&1
+    mine=$(vx machine create "$disk" --name "${mine%%:*}" --memory 256M --net "eth0=$network" --json | jq -r .id)
+    running "$mine"
+done
+
+for round in $(seq "${ROUNDS:-3}"); do
+    echo "== round $round"
+    export VIRTAX_API_KEY=$operator
+    told you vx machine list; ok
+    echo "you \$ vx key create --name friend --machines 3 --memory 2G --storage 200G"
+    key --name friend --machines 3 --memory 2G --storage 200G
+    friends=$id friend=$secret
+    told you vx key get "$friends"; ok
+
+    VIRTAX_API_KEY=$friend
+    told friend vx machine list; ok
+    is "machines the friend sees" "$(count)" 0
+    told friend vx machine stop "$mine"; no "no machine\|no such\|not"
+    for name in one two three; do one friend $name; ok; done
+    one friend four; no machines
+    told friend vx machine list; ok
+    is "machines the friend has" "$(count)" 3
+    m=$(vx machine list --json | ids mch | head -1)
+    told friend vx machine exec "$m" --no-terminal -- uname -a; ok
+
+    # Six at once for the one place that is free
+    vx machine stop --force "$m" >/dev/null; until vx machine remove "$m" >/dev/null 2>&1; do sleep 0.2; done
+    six=()
+    for n in 1 2 3 4 5 6; do d=$(vx disk copy "$source" --json | jq -r .id); vx disk wait "$d" >/dev/null 2>&1; six+=("$d"); done
+    for d in "${six[@]}"; do vx machine create "$d" --point "$point" --net "eth0=$network" >/dev/null 2>&1 & done
+    wait
+    is "after six at once for one place" "$(count)" 3
+    m=$(vx machine list --json | ids mch | head -1)
+    vx machine stop --force "$m" >/dev/null; until vx machine remove "$m" >/dev/null 2>&1; do sleep 0.2; done
+
+    echo "-- passing on a part"
+    told friend vx key create --name too-much --machines 4 --memory 2G --storage 20G --from-point "$point" --network "$network"; no "higher\|limit"
+    key --name cousin --machines 1 --memory 512M --storage 40G
+    cousin=$secret
+    VIRTAX_API_KEY=$cousin
+    is "machines the cousin sees" "$(count)" 0
+    one cousin theirs; ok
+    one cousin another; no machines
+    VIRTAX_API_KEY=$friend
+    is "it counts for the friend" "$(count)" 3
+    one friend four; no machines
+
+    echo "-- taking it back"
+    VIRTAX_API_KEY=$operator
+    told you vx key revoke "$friends"; ok
+    for who in friend cousin; do
+        VIRTAX_API_KEY=${!who}
+        told $who vx machine list; no .
+    done
+    VIRTAX_API_KEY=$operator
+    told you vx machine list; ok
+    is "yours, with what they made" "$(count)" 5
+    for m in $(vx machine list --json | jq -r '.. | objects | select(.id? // "" | startswith("mch_")) | select(.name != "website" and .name != "database") | .id' | sort -u); do
+        vx machine stop --force "$m" >/dev/null 2>&1; until vx machine remove "$m" >/dev/null 2>&1; do sleep 0.2; done
+    done
+    is "yours alone" "$(count)" 2
+
+    echo "-- memory, processors and storage"
+    # what: the flags of the key, and what the third machine is refused for
+    for what in "memory:--machines 9 --cpus 9 --memory 1G --storage 400G" "processors:--machines 9 --cpus 2 --memory 8G --storage 400G"; do
+        VIRTAX_API_KEY=$operator
+        key --name "${what%%:*}" ${what#*:}
+        VIRTAX_API_KEY=$secret
+        one "${what%%:*}" a; ok; one "${what%%:*}" b; ok
+        one "${what%%:*}" c; no "${what%%:*}\|cpu"
+        is "machines" "$(count)" 2
+        for m in $(vx machine list --json | ids mch); do vx machine stop --force "$m" >/dev/null 2>&1; until vx machine remove "$m" >/dev/null 2>&1; do sleep 0.2; done; done
+        VIRTAX_API_KEY=$operator vx key revoke "$id" >/dev/null
+    done
+    VIRTAX_API_KEY=$operator
+    key --name storage --machines 9 --cpus 9 --memory 8G --storage 1G
+    VIRTAX_API_KEY=$secret
+    told storage vx disk copy "$source"; no storage
+    VIRTAX_API_KEY=$operator vx key revoke "$id" >/dev/null
+done
+echo "real/share: held in each of ${ROUNDS:-3} rounds"
