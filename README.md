@@ -23,7 +23,7 @@ you $    vx key revoke key_6d179ece8471a3c9ff94 # the friend's key ends, and the
 - **It holds under pressure.** Of six machines asked for at once for one free place, one is let in. The limit is judged where the cluster agrees on a change, on every node, in the one order all nodes apply changes in, so there is no count beside it that could lag.
 - **It ends at once.** A running command was cut 2 to 4 ms after its key was revoked. The machines stay, and are yours.
 
-[LIMITED_KEYS.md](LIMITED_KEYS.md) has how it is decided, what it doesn't do, what other systems have, and every test. The session above is [`real/share`](real/share), run on a real host three times over: [its log](real/logs/share.txt).
+[LIMITED_KEYS.md](LIMITED_KEYS.md) has how it is decided, what it doesn't do, what other systems have, and every test. The session above is [`real/share`](real/share), run on a real host, three times over each time: [its log](real/logs/share.txt).
 
 ## What it makes possible: a machine that copies itself
 
@@ -37,6 +37,14 @@ mfork: there are as many machines as its key, or one above it, may have
 ```
 
 Four copies are there in about 0.2 s. A program that does nothing but copy itself comes to exactly the number its key allows, and one revocation stops the whole tree from growing. No secret is in the machine, and each copy is made once, also when the service that makes them is killed in the middle, which was tried 200 times at random moments. [MFORK.md](MFORK.md) is about it, with its demos, proof and what was there before.
+
+## What is new here
+
+Everything above was built during the hackathon, on virtax 0.1.25, whose own code is the rest of this repository:
+
+- limited keys: [`cluster/src/apply/limited.rs`](cluster/src/apply/limited.rs) (the rules every node agrees on), [`control/bin/src/limited.rs`](control/bin/src/limited.rs) (what a key may read), and the flags of `vx key create` in [`cli/src/account.rs`](cli/src/account.rs);
+- machines that copy themselves: [`mforkd`](mforkd) (the service on the host) and [`fork`](fork) (the program inside);
+- the tests on real machines: [`real`](real).
 
 ## Try it
 

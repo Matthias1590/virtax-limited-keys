@@ -1,547 +1,544 @@
 == round 1
 you $ vx machine list
 ID                        NAME      KIND  PHASE    CPUS  MEMORY   WORKER
-mch_da546ce0b535babf3b3b  website   oci   running  1     256 MiB  worker-0
-mch_5c12d91c315e9a6265d8  database  oci   running  1     256 MiB  worker-0
-   (0 ms, exit 0)
+mch_6bd8cfe55663796578a1  website   oci   running  1     256 MiB  worker-0
+mch_40658e0e28d0e28bae6e  database  oci   running  1     256 MiB  worker-0
+   (10 ms, exit 0)
 you $ vx key create --name friend --machines 3 --memory 2G --storage 200G
 warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
-you $ vx key get key_ddb240d927dcead14632
-                ID: key_ddb240d927dcead14632
+you $ vx key get key_fbefac4b4f656c53f73d
+                ID: key_fbefac4b4f656c53f73d
               Name: friend
-              Made: 2026-12-30 13:07:46Z
+              Made: 2026-12-30 17:37:04Z
            Expires: never
   Machines at most: 3
 Processors at most: 3
     Memory at most: 2 GiB
    Storage at most: 200 GiB
-       From points: pnt_fc450ed23513628322d7
-       On networks: net_c6772701044e526264d5
-         Made with: key_5919a55a5dfcff58af87
-   (9 ms, exit 0)
+       From points: pnt_396050cf9d2fc92a3823
+       On networks: net_8aaec4759a4ea3bd8fa0
+         Made with: key_dac265054d0dac1dbdba
+   (0 ms, exit 0)
 friend $ vx machine list
 No machines.
-   (9 ms, exit 0)
+   (0 ms, exit 0)
 ok: machines the friend sees: 0
-friend $ vx machine stop mch_5c12d91c315e9a6265d8
+friend $ vx machine stop mch_40658e0e28d0e28bae6e
 error: no such machine
-  machine: mch_5c12d91c315e9a6265d8
-   (0 ms, exit 3)
-friend $ vx machine create dsk_ddecc5d1feb4ec2a1ec3 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name one
-          ID: mch_0d82a479f289a469803e
+  machine: mch_40658e0e28d0e28bae6e
+   (9 ms, exit 3)
+friend $ vx machine create dsk_c1fb472bdc9216b8eebc --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name one
+          ID: mch_eaad6ab9693d0002002c
         Name: one
         Kind: oci
 Architecture: x86-64
        Phase: stopped → running
   Processors: 1 of at most 1
       Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_ddecc5d1feb4ec2a1ec3
-              eth0  net  net_c6772701044e526264d5  10.64.0.4  out: everything
+     Devices: boot  block  dsk_c1fb472bdc9216b8eebc
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.4  out: everything
    (9 ms, exit 0)
-friend $ vx machine create dsk_5c14f0fff02d29656a93 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name two
-          ID: mch_36db1303f8784b7fd2a3
+friend $ vx machine create dsk_404abe0238ab75681c50 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name two
+          ID: mch_4fb39cdc1a0a58f25fab
         Name: two
         Kind: oci
 Architecture: x86-64
        Phase: stopped → running
   Processors: 1 of at most 1
       Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_5c14f0fff02d29656a93
-              eth0  net  net_c6772701044e526264d5  10.64.0.5  out: everything
-   (20 ms, exit 0)
-friend $ vx machine create dsk_fd564542bb7b306a8ea9 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name three
-          ID: mch_d1d5387b1d751d7882c4
+     Devices: boot  block  dsk_404abe0238ab75681c50
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.5  out: everything
+   (19 ms, exit 0)
+friend $ vx machine create dsk_fcc655e14ed18f7fcd21 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name three
+          ID: mch_2db767ba2cf3d15a24ca
         Name: three
         Kind: oci
 Architecture: x86-64
        Phase: stopped → running
   Processors: 1 of at most 1
       Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_fd564542bb7b306a8ea9
-              eth0  net  net_c6772701044e526264d5  10.64.0.6  out: everything
-   (20 ms, exit 0)
-friend $ vx machine create dsk_cae45c869b5d96a30f85 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name four
+     Devices: boot  block  dsk_fcc655e14ed18f7fcd21
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.6  out: everything
+   (19 ms, exit 0)
+friend $ vx machine create dsk_907108ae2ca11d018b46 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name four
 error: it would take the key, or one it was made with, past its limits
-   (9 ms, exit 5)
+   (19 ms, exit 5)
 friend $ vx machine list
 ID                        NAME   KIND  PHASE              CPUS  MEMORY   WORKER
-mch_0d82a479f289a469803e  one    oci   stopped → running  1     512 MiB
-mch_36db1303f8784b7fd2a3  two    oci   stopped → running  1     512 MiB
-mch_d1d5387b1d751d7882c4  three  oci   stopped → running  1     512 MiB
-   (9 ms, exit 0)
+mch_eaad6ab9693d0002002c  one    oci   stopped → running  1     512 MiB
+mch_4fb39cdc1a0a58f25fab  two    oci   stopped → running  1     512 MiB
+mch_2db767ba2cf3d15a24ca  three  oci   stopped → running  1     512 MiB
+   (10 ms, exit 0)
 ok: machines the friend has: 3
-friend $ vx machine exec mch_0d82a479f289a469803e --no-terminal -- uname -a
-error: the machine cannot do this in the phase it is in
-  phase: stopped
-   (40 ms, exit 125)
-NOT AS EXPECTED: should have worked
+friend $ vx machine exec mch_2db767ba2cf3d15a24ca --no-terminal -- uname -a
+Linux three 6.18.66 #1 SMP PREEMPT_DYNAMIC Mon Nov 30 11:54:05 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+   (290 ms, exit 0)
 ok: after six at once for one place: 3
 -- passing on a part
-friend $ vx key create --name too-much --machines 4 --memory 2G --storage 20G --from-point pnt_fc450ed23513628322d7 --network net_c6772701044e526264d5
+friend $ vx key create --name too-much --machines 4 --memory 2G --storage 20G --from-point pnt_396050cf9d2fc92a3823 --network net_8aaec4759a4ea3bd8fa0
 error: a key with limits may not do this
-  key: key_ddb240d927dcead14632
+  key: key_fbefac4b4f656c53f73d
   what: make a key with higher limits than its own
    (19 ms, exit 6)
 warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
 ok: machines the cousin sees: 0
-cousin $ vx machine create dsk_1f154d3fd6060bc84c23 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name theirs
-          ID: mch_a93f2b1a1add17459ad9
+cousin $ vx machine create dsk_3aba47ac160c0752d2c5 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name theirs
+          ID: mch_8db74b7863c84e130284
         Name: theirs
         Kind: oci
 Architecture: x86-64
        Phase: stopped → running
   Processors: 1 of at most 1
       Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_1f154d3fd6060bc84c23
-              eth0  net  net_c6772701044e526264d5  10.64.0.5  out: everything
+     Devices: boot  block  dsk_3aba47ac160c0752d2c5
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.5  out: everything
    (9 ms, exit 0)
-cousin $ vx machine create dsk_e135a7521ac2dc29d418 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name another
-error: it would take the key, or one it was made with, past its limits
-   (9 ms, exit 5)
-ok: it counts for the friend: 3
-friend $ vx machine create dsk_e15bdfe058904026a512 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name four
+cousin $ vx machine create dsk_495f9e6f0e7d8f436df6 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name another
 error: it would take the key, or one it was made with, past its limits
    (20 ms, exit 5)
+ok: it counts for the friend: 3
+friend $ vx machine create dsk_85f69eef7f667275c19f --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name four
+error: it would take the key, or one it was made with, past its limits
+   (19 ms, exit 5)
 -- taking it back
-you $ vx key revoke key_ddb240d927dcead14632
-Revoked the API key key_ddb240d927dcead14632.
+you $ vx key revoke key_fbefac4b4f656c53f73d
+Revoked the API key key_fbefac4b4f656c53f73d.
    (9 ms, exit 0)
 friend $ vx machine list
 error: the call does not prove who is calling
-   (9 ms, exit 6)
+   (10 ms, exit 6)
 cousin $ vx machine list
 error: the call does not prove who is calling
-   (0 ms, exit 6)
+   (19 ms, exit 6)
 you $ vx machine list
 ID                        NAME      KIND  PHASE    CPUS  MEMORY   WORKER
-mch_da546ce0b535babf3b3b  website   oci   running  1     256 MiB  worker-0
-mch_5c12d91c315e9a6265d8  database  oci   running  1     256 MiB  worker-0
-mch_d1d5387b1d751d7882c4  three     oci   running  1     512 MiB  worker-0
-mch_df96c51953edbdc8d2a7            oci   running  1     512 MiB  worker-0
-mch_a93f2b1a1add17459ad9  theirs    oci   running  1     512 MiB  worker-0
+mch_6bd8cfe55663796578a1  website   oci   running  1     256 MiB  worker-0
+mch_40658e0e28d0e28bae6e  database  oci   running  1     256 MiB  worker-0
+mch_eaad6ab9693d0002002c  one       oci   running  1     512 MiB  worker-0
+mch_6a829ec5b3947c9193ef            oci   running  1     512 MiB  worker-0
+mch_8db74b7863c84e130284  theirs    oci   running  1     512 MiB  worker-0
    (9 ms, exit 0)
 ok: yours, with what they made: 5
 ok: yours alone: 2
 -- memory, processors and storage
 warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
-memory $ vx machine create dsk_f3d930197161e6f6b71e --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name a
-          ID: mch_c36b6a9b67ad4a293203
+memory $ vx machine create dsk_5e072780ee49d8171bfc --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name a
+          ID: mch_5f4d534ceb930d531b98
         Name: a
         Kind: oci
 Architecture: x86-64
        Phase: stopped → running
   Processors: 1 of at most 1
       Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_f3d930197161e6f6b71e
-              eth0  net  net_c6772701044e526264d5  10.64.0.4  out: everything
+     Devices: boot  block  dsk_5e072780ee49d8171bfc
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.4  out: everything
    (9 ms, exit 0)
-memory $ vx machine create dsk_edb44ba6294972677563 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name b
-          ID: mch_64e14825448c47d835b8
+memory $ vx machine create dsk_36ff950d603fb949201f --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name b
+          ID: mch_b475cd252e20d31ac67d
         Name: b
         Kind: oci
 Architecture: x86-64
        Phase: stopped → running
   Processors: 1 of at most 1
       Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_edb44ba6294972677563
-              eth0  net  net_c6772701044e526264d5  10.64.0.5  out: everything
-   (19 ms, exit 0)
-memory $ vx machine create dsk_a9b95d0b24339feb22b2 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name c
+     Devices: boot  block  dsk_36ff950d603fb949201f
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.5  out: everything
+   (9 ms, exit 0)
+memory $ vx machine create dsk_d3b085d75f4de8524de0 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name c
 error: it would take the key, or one it was made with, past its limits
-   (19 ms, exit 5)
+   (9 ms, exit 5)
 ok: machines: 2
 warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
-processors $ vx machine create dsk_9d4dfd47d6816e459aa6 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name a
-          ID: mch_18102008760048b2d41e
+processors $ vx machine create dsk_891946501ffb350ddf5e --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name a
+          ID: mch_0d903a9e158367f0688b
         Name: a
         Kind: oci
 Architecture: x86-64
        Phase: stopped → running
   Processors: 1 of at most 1
       Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_9d4dfd47d6816e459aa6
-              eth0  net  net_c6772701044e526264d5  10.64.0.4  out: everything
+     Devices: boot  block  dsk_891946501ffb350ddf5e
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.4  out: everything
    (19 ms, exit 0)
-processors $ vx machine create dsk_a0f90999d5e49b94df8e --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name b
-          ID: mch_1ec0b965fb3c27516b5f
+processors $ vx machine create dsk_adc9e107e18f34cebdf5 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name b
+          ID: mch_97927a1ff5e87c5b671a
         Name: b
         Kind: oci
 Architecture: x86-64
        Phase: stopped → running
   Processors: 1 of at most 1
       Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_a0f90999d5e49b94df8e
-              eth0  net  net_c6772701044e526264d5  10.64.0.5  out: everything
-   (10 ms, exit 0)
-processors $ vx machine create dsk_09c107aac9b8053020f9 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name c
+     Devices: boot  block  dsk_adc9e107e18f34cebdf5
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.5  out: everything
+   (9 ms, exit 0)
+processors $ vx machine create dsk_47e42f52f63c15fd9558 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name c
 error: it would take the key, or one it was made with, past its limits
-   (19 ms, exit 5)
+   (10 ms, exit 5)
 ok: machines: 2
 warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
-storage $ vx disk copy dsk_f1460c4431290ec4c702
+storage $ vx disk copy dsk_b8cfc90f97beb9fd0d90
 error: it would take the key, or one it was made with, past its limits
-   (0 ms, exit 5)
+   (9 ms, exit 5)
 == round 2
 you $ vx machine list
 ID                        NAME      KIND  PHASE    CPUS  MEMORY   WORKER
-mch_da546ce0b535babf3b3b  website   oci   running  1     256 MiB  worker-0
-mch_5c12d91c315e9a6265d8  database  oci   running  1     256 MiB  worker-0
-   (0 ms, exit 0)
+mch_6bd8cfe55663796578a1  website   oci   running  1     256 MiB  worker-0
+mch_40658e0e28d0e28bae6e  database  oci   running  1     256 MiB  worker-0
+   (9 ms, exit 0)
 you $ vx key create --name friend --machines 3 --memory 2G --storage 200G
 warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
-you $ vx key get key_6d179ece8471a3c9ff94
-                ID: key_6d179ece8471a3c9ff94
+you $ vx key get key_b12a6e4fbd6e9e0df731
+                ID: key_b12a6e4fbd6e9e0df731
               Name: friend
-              Made: 2026-12-30 13:07:50Z
+              Made: 2026-12-30 17:37:08Z
            Expires: never
   Machines at most: 3
 Processors at most: 3
     Memory at most: 2 GiB
    Storage at most: 200 GiB
-       From points: pnt_fc450ed23513628322d7
-       On networks: net_c6772701044e526264d5
-         Made with: key_5919a55a5dfcff58af87
+       From points: pnt_396050cf9d2fc92a3823
+       On networks: net_8aaec4759a4ea3bd8fa0
+         Made with: key_dac265054d0dac1dbdba
    (9 ms, exit 0)
 friend $ vx machine list
 No machines.
-   (9 ms, exit 0)
+   (0 ms, exit 0)
 ok: machines the friend sees: 0
-friend $ vx machine stop mch_5c12d91c315e9a6265d8
+friend $ vx machine stop mch_40658e0e28d0e28bae6e
 error: no such machine
-  machine: mch_5c12d91c315e9a6265d8
+  machine: mch_40658e0e28d0e28bae6e
    (0 ms, exit 3)
-friend $ vx machine create dsk_1677c3f432f228367b34 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name one
-          ID: mch_3caddf76551fcf4bbc14
+friend $ vx machine create dsk_5ba877ba317a8576f4f5 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name one
+          ID: mch_461fe43eb3421224b741
         Name: one
         Kind: oci
 Architecture: x86-64
        Phase: stopped → running
   Processors: 1 of at most 1
       Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_1677c3f432f228367b34
-              eth0  net  net_c6772701044e526264d5  10.64.0.4  out: everything
+     Devices: boot  block  dsk_5ba877ba317a8576f4f5
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.4  out: everything
    (9 ms, exit 0)
-friend $ vx machine create dsk_5447d7da1c1681463a31 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name two
-          ID: mch_d452fd6209f952f4e2c5
+friend $ vx machine create dsk_3fc2b4eed11f074fa172 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name two
+          ID: mch_f6b7a83350f3801cf9e6
         Name: two
         Kind: oci
 Architecture: x86-64
        Phase: stopped → running
   Processors: 1 of at most 1
       Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_5447d7da1c1681463a31
-              eth0  net  net_c6772701044e526264d5  10.64.0.5  out: everything
-   (19 ms, exit 0)
-friend $ vx machine create dsk_19f0ec3bb45670262fd1 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name three
-          ID: mch_790ed3f4e8ecc2ae57ed
+     Devices: boot  block  dsk_3fc2b4eed11f074fa172
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.5  out: everything
+   (29 ms, exit 0)
+friend $ vx machine create dsk_f765e22601e5d55b74b9 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name three
+          ID: mch_0dc04be58d844d3b4da1
         Name: three
         Kind: oci
 Architecture: x86-64
        Phase: stopped → running
   Processors: 1 of at most 1
       Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_19f0ec3bb45670262fd1
-              eth0  net  net_c6772701044e526264d5  10.64.0.6  out: everything
+     Devices: boot  block  dsk_f765e22601e5d55b74b9
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.6  out: everything
    (9 ms, exit 0)
-friend $ vx machine create dsk_002b6ef3606805749fa7 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name four
+friend $ vx machine create dsk_49328492c85b596dae04 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name four
 error: it would take the key, or one it was made with, past its limits
    (10 ms, exit 5)
 friend $ vx machine list
 ID                        NAME   KIND  PHASE              CPUS  MEMORY   WORKER
-mch_3caddf76551fcf4bbc14  one    oci   stopped → running  1     512 MiB
-mch_d452fd6209f952f4e2c5  two    oci   stopped → running  1     512 MiB
-mch_790ed3f4e8ecc2ae57ed  three  oci   stopped → running  1     512 MiB
-   (9 ms, exit 0)
+mch_461fe43eb3421224b741  one    oci   stopped → running  1     512 MiB
+mch_f6b7a83350f3801cf9e6  two    oci   stopped → running  1     512 MiB
+mch_0dc04be58d844d3b4da1  three  oci   stopped → running  1     512 MiB
+   (29 ms, exit 0)
 ok: machines the friend has: 3
-friend $ vx machine exec mch_3caddf76551fcf4bbc14 --no-terminal -- uname -a
-error: the machine cannot do this in the phase it is in
-  phase: stopped
-   (50 ms, exit 125)
-NOT AS EXPECTED: should have worked
+friend $ vx machine exec mch_0dc04be58d844d3b4da1 --no-terminal -- uname -a
+Linux three 6.18.66 #1 SMP PREEMPT_DYNAMIC Mon Nov 30 11:54:05 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+   (209 ms, exit 0)
 ok: after six at once for one place: 3
 -- passing on a part
-friend $ vx key create --name too-much --machines 4 --memory 2G --storage 20G --from-point pnt_fc450ed23513628322d7 --network net_c6772701044e526264d5
+friend $ vx key create --name too-much --machines 4 --memory 2G --storage 20G --from-point pnt_396050cf9d2fc92a3823 --network net_8aaec4759a4ea3bd8fa0
 error: a key with limits may not do this
-  key: key_6d179ece8471a3c9ff94
+  key: key_b12a6e4fbd6e9e0df731
   what: make a key with higher limits than its own
-   (9 ms, exit 6)
+   (19 ms, exit 6)
 warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
 ok: machines the cousin sees: 0
-cousin $ vx machine create dsk_9d65bddbf4a18670d943 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name theirs
-          ID: mch_5bd69cbba01d822c981b
+cousin $ vx machine create dsk_63eb1fdd46e8272e27ef --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name theirs
+          ID: mch_a1db9a35b35bdb799046
         Name: theirs
         Kind: oci
 Architecture: x86-64
        Phase: stopped → running
   Processors: 1 of at most 1
       Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_9d65bddbf4a18670d943
-              eth0  net  net_c6772701044e526264d5  10.64.0.6  out: everything
-   (0 ms, exit 0)
-cousin $ vx machine create dsk_4fc601f34d370fe07be1 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name another
+     Devices: boot  block  dsk_63eb1fdd46e8272e27ef
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.4  out: everything
+   (9 ms, exit 0)
+cousin $ vx machine create dsk_97fa1c0ac4633797a999 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name another
+error: it would take the key, or one it was made with, past its limits
+   (20 ms, exit 5)
+ok: it counts for the friend: 3
+friend $ vx machine create dsk_84748afa543aefd4afdd --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name four
 error: it would take the key, or one it was made with, past its limits
    (19 ms, exit 5)
-ok: it counts for the friend: 3
-friend $ vx machine create dsk_9a748523799df8e42137 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name four
-error: it would take the key, or one it was made with, past its limits
-   (9 ms, exit 5)
 -- taking it back
-you $ vx key revoke key_6d179ece8471a3c9ff94
-Revoked the API key key_6d179ece8471a3c9ff94.
-   (9 ms, exit 0)
+you $ vx key revoke key_b12a6e4fbd6e9e0df731
+Revoked the API key key_b12a6e4fbd6e9e0df731.
+   (19 ms, exit 0)
 friend $ vx machine list
 error: the call does not prove who is calling
-   (0 ms, exit 6)
+   (10 ms, exit 6)
 cousin $ vx machine list
 error: the call does not prove who is calling
    (9 ms, exit 6)
 you $ vx machine list
 ID                        NAME      KIND  PHASE    CPUS  MEMORY   WORKER
-mch_da546ce0b535babf3b3b  website   oci   running  1     256 MiB  worker-0
-mch_5c12d91c315e9a6265d8  database  oci   running  1     256 MiB  worker-0
-mch_d452fd6209f952f4e2c5  two       oci   running  1     512 MiB  worker-0
-mch_956e7db5b88fd4804094            oci   running  1     512 MiB  worker-0
-mch_5bd69cbba01d822c981b  theirs    oci   running  1     512 MiB  worker-0
+mch_6bd8cfe55663796578a1  website   oci   running  1     256 MiB  worker-0
+mch_40658e0e28d0e28bae6e  database  oci   running  1     256 MiB  worker-0
+mch_f6b7a83350f3801cf9e6  two       oci   running  1     512 MiB  worker-0
+mch_f5ac8bca0afca19bc06f            oci   running  1     512 MiB  worker-0
+mch_a1db9a35b35bdb799046  theirs    oci   running  1     512 MiB  worker-0
    (9 ms, exit 0)
 ok: yours, with what they made: 5
 ok: yours alone: 2
 -- memory, processors and storage
 warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
-memory $ vx machine create dsk_74cc18434e38f83cc130 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name a
-          ID: mch_60de71e8374b28bcf079
+memory $ vx machine create dsk_9528c55041fefca4d3ed --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name a
+          ID: mch_fbc38b60c31d112c84a5
         Name: a
         Kind: oci
 Architecture: x86-64
        Phase: stopped → running
   Processors: 1 of at most 1
       Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_74cc18434e38f83cc130
-              eth0  net  net_c6772701044e526264d5  10.64.0.4  out: everything
-   (9 ms, exit 0)
-memory $ vx machine create dsk_6951fc130d1500eda8e7 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name b
-          ID: mch_795f7717d0a8497f26bb
+     Devices: boot  block  dsk_9528c55041fefca4d3ed
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.4  out: everything
+   (10 ms, exit 0)
+memory $ vx machine create dsk_f7b63296e168f3bd7304 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name b
+          ID: mch_70da5276f35290e9f57f
         Name: b
         Kind: oci
 Architecture: x86-64
        Phase: stopped → running
   Processors: 1 of at most 1
       Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_6951fc130d1500eda8e7
-              eth0  net  net_c6772701044e526264d5  10.64.0.5  out: everything
-   (29 ms, exit 0)
-memory $ vx machine create dsk_8906525cfa37466eae60 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name c
-error: it would take the key, or one it was made with, past its limits
-   (9 ms, exit 5)
-ok: machines: 2
-warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
-processors $ vx machine create dsk_73417998c8fac41e5825 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name a
-          ID: mch_b0c192cb94b7a1364555
-        Name: a
-        Kind: oci
-Architecture: x86-64
-       Phase: stopped → running
-  Processors: 1 of at most 1
-      Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_73417998c8fac41e5825
-              eth0  net  net_c6772701044e526264d5  10.64.0.4  out: everything
-   (0 ms, exit 0)
-processors $ vx machine create dsk_f767fedb51cc107ae16b --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name b
-          ID: mch_1b4463b7e46a725355af
-        Name: b
-        Kind: oci
-Architecture: x86-64
-       Phase: stopped → running
-  Processors: 1 of at most 1
-      Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_f767fedb51cc107ae16b
-              eth0  net  net_c6772701044e526264d5  10.64.0.5  out: everything
+     Devices: boot  block  dsk_f7b63296e168f3bd7304
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.5  out: everything
    (19 ms, exit 0)
-processors $ vx machine create dsk_54390488c419cfba8f73 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name c
+memory $ vx machine create dsk_71e3901bf2ad16720447 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name c
+error: it would take the key, or one it was made with, past its limits
+   (30 ms, exit 5)
+ok: machines: 2
+warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
+processors $ vx machine create dsk_495c313a67a243aedd74 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name a
+          ID: mch_d8a37890354b8ba48a5b
+        Name: a
+        Kind: oci
+Architecture: x86-64
+       Phase: stopped → running
+  Processors: 1 of at most 1
+      Memory: 512 MiB of at most 512 MiB
+     Devices: boot  block  dsk_495c313a67a243aedd74
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.4  out: everything
+   (9 ms, exit 0)
+processors $ vx machine create dsk_162997bfb036a4553667 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name b
+          ID: mch_2d48a3934a1dd58a63e8
+        Name: b
+        Kind: oci
+Architecture: x86-64
+       Phase: stopped → running
+  Processors: 1 of at most 1
+      Memory: 512 MiB of at most 512 MiB
+     Devices: boot  block  dsk_162997bfb036a4553667
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.5  out: everything
+   (29 ms, exit 0)
+processors $ vx machine create dsk_b6aba5691e9c204c998e --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name c
 error: it would take the key, or one it was made with, past its limits
    (9 ms, exit 5)
 ok: machines: 2
 warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
-storage $ vx disk copy dsk_f1460c4431290ec4c702
+storage $ vx disk copy dsk_b8cfc90f97beb9fd0d90
 error: it would take the key, or one it was made with, past its limits
    (9 ms, exit 5)
 == round 3
 you $ vx machine list
 ID                        NAME      KIND  PHASE    CPUS  MEMORY   WORKER
-mch_da546ce0b535babf3b3b  website   oci   running  1     256 MiB  worker-0
-mch_5c12d91c315e9a6265d8  database  oci   running  1     256 MiB  worker-0
+mch_6bd8cfe55663796578a1  website   oci   running  1     256 MiB  worker-0
+mch_40658e0e28d0e28bae6e  database  oci   running  1     256 MiB  worker-0
    (9 ms, exit 0)
 you $ vx key create --name friend --machines 3 --memory 2G --storage 200G
 warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
-you $ vx key get key_d1ac7e023ea1fc1eadac
-                ID: key_d1ac7e023ea1fc1eadac
+you $ vx key get key_baeb34ac0349d06bacba
+                ID: key_baeb34ac0349d06bacba
               Name: friend
-              Made: 2026-12-30 13:07:53Z
+              Made: 2026-12-30 17:37:12Z
            Expires: never
   Machines at most: 3
 Processors at most: 3
     Memory at most: 2 GiB
    Storage at most: 200 GiB
-       From points: pnt_fc450ed23513628322d7
-       On networks: net_c6772701044e526264d5
-         Made with: key_5919a55a5dfcff58af87
-   (10 ms, exit 0)
+       From points: pnt_396050cf9d2fc92a3823
+       On networks: net_8aaec4759a4ea3bd8fa0
+         Made with: key_dac265054d0dac1dbdba
+   (9 ms, exit 0)
 friend $ vx machine list
 No machines.
-   (19 ms, exit 0)
+   (9 ms, exit 0)
 ok: machines the friend sees: 0
-friend $ vx machine stop mch_5c12d91c315e9a6265d8
+friend $ vx machine stop mch_40658e0e28d0e28bae6e
 error: no such machine
-  machine: mch_5c12d91c315e9a6265d8
-   (10 ms, exit 3)
-friend $ vx machine create dsk_8aecaeb31cb9911a261c --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name one
-          ID: mch_4ad2fdd4e8f2959a0e6a
+  machine: mch_40658e0e28d0e28bae6e
+   (0 ms, exit 3)
+friend $ vx machine create dsk_de43d1ac0cd966f78393 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name one
+          ID: mch_c676dfa1aa8d9ee12689
         Name: one
         Kind: oci
 Architecture: x86-64
        Phase: stopped → running
   Processors: 1 of at most 1
       Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_8aecaeb31cb9911a261c
-              eth0  net  net_c6772701044e526264d5  10.64.0.4  out: everything
+     Devices: boot  block  dsk_de43d1ac0cd966f78393
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.4  out: everything
    (9 ms, exit 0)
-friend $ vx machine create dsk_8c78a83719a361af9433 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name two
-          ID: mch_24c9f1272f1bc748e084
+friend $ vx machine create dsk_954bd5d8c6670499de65 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name two
+          ID: mch_ee79aa6f733c49afcf38
         Name: two
         Kind: oci
 Architecture: x86-64
        Phase: stopped → running
   Processors: 1 of at most 1
       Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_8c78a83719a361af9433
-              eth0  net  net_c6772701044e526264d5  10.64.0.5  out: everything
-   (30 ms, exit 0)
-friend $ vx machine create dsk_e0069c8c924631c500da --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name three
-          ID: mch_f4344e66e49cf7568e83
+     Devices: boot  block  dsk_954bd5d8c6670499de65
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.5  out: everything
+   (19 ms, exit 0)
+friend $ vx machine create dsk_c3ab26903e07af1a9fd4 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name three
+          ID: mch_4cc2028fd6630c37406d
         Name: three
         Kind: oci
 Architecture: x86-64
        Phase: stopped → running
   Processors: 1 of at most 1
       Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_e0069c8c924631c500da
-              eth0  net  net_c6772701044e526264d5  10.64.0.6  out: everything
-   (9 ms, exit 0)
-friend $ vx machine create dsk_09fa54bf6ec74d30d20e --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name four
+     Devices: boot  block  dsk_c3ab26903e07af1a9fd4
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.6  out: everything
+   (19 ms, exit 0)
+friend $ vx machine create dsk_65f633495f2bf9ed1b0e --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name four
 error: it would take the key, or one it was made with, past its limits
-   (19 ms, exit 5)
+   (20 ms, exit 5)
 friend $ vx machine list
 ID                        NAME   KIND  PHASE              CPUS  MEMORY   WORKER
-mch_4ad2fdd4e8f2959a0e6a  one    oci   stopped → running  1     512 MiB
-mch_24c9f1272f1bc748e084  two    oci   running            1     512 MiB
-mch_f4344e66e49cf7568e83  three  oci   stopped → running  1     512 MiB
-   (19 ms, exit 0)
+mch_c676dfa1aa8d9ee12689  one    oci   stopped → running  1     512 MiB
+mch_ee79aa6f733c49afcf38  two    oci   stopped → running  1     512 MiB
+mch_4cc2028fd6630c37406d  three  oci   stopped → running  1     512 MiB
+   (20 ms, exit 0)
 ok: machines the friend has: 3
-friend $ vx machine exec mch_24c9f1272f1bc748e084 --no-terminal -- uname -a
-Linux two 6.18.66 #1 SMP PREEMPT_DYNAMIC Mon Nov 30 11:54:05 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
-   (319 ms, exit 0)
+friend $ vx machine exec mch_4cc2028fd6630c37406d --no-terminal -- uname -a
+Linux three 6.18.66 #1 SMP PREEMPT_DYNAMIC Mon Nov 30 11:54:05 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+   (270 ms, exit 0)
 ok: after six at once for one place: 3
 -- passing on a part
-friend $ vx key create --name too-much --machines 4 --memory 2G --storage 20G --from-point pnt_fc450ed23513628322d7 --network net_c6772701044e526264d5
+friend $ vx key create --name too-much --machines 4 --memory 2G --storage 20G --from-point pnt_396050cf9d2fc92a3823 --network net_8aaec4759a4ea3bd8fa0
 error: a key with limits may not do this
-  key: key_d1ac7e023ea1fc1eadac
+  key: key_baeb34ac0349d06bacba
   what: make a key with higher limits than its own
-   (20 ms, exit 6)
+   (30 ms, exit 6)
 warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
 ok: machines the cousin sees: 0
-cousin $ vx machine create dsk_4cb41d777e2df07f8c21 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name theirs
-          ID: mch_c4826399315559268c73
+cousin $ vx machine create dsk_a599e660b11d4d77e665 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name theirs
+          ID: mch_65da674eeb7c574e04a8
         Name: theirs
         Kind: oci
 Architecture: x86-64
        Phase: stopped → running
   Processors: 1 of at most 1
       Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_4cb41d777e2df07f8c21
-              eth0  net  net_c6772701044e526264d5  10.64.0.4  out: everything
-   (9 ms, exit 0)
-cousin $ vx machine create dsk_e883acf8badb22f33d77 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name another
+     Devices: boot  block  dsk_a599e660b11d4d77e665
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.6  out: everything
+   (19 ms, exit 0)
+cousin $ vx machine create dsk_6aaa43d93938c42e5d8c --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name another
 error: it would take the key, or one it was made with, past its limits
    (19 ms, exit 5)
 ok: it counts for the friend: 3
-friend $ vx machine create dsk_e5bd31708eb5e6b0443c --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name four
+friend $ vx machine create dsk_77068c7d773b4926b8a1 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name four
 error: it would take the key, or one it was made with, past its limits
-   (9 ms, exit 5)
+   (19 ms, exit 5)
 -- taking it back
-you $ vx key revoke key_d1ac7e023ea1fc1eadac
-Revoked the API key key_d1ac7e023ea1fc1eadac.
-   (9 ms, exit 0)
+you $ vx key revoke key_baeb34ac0349d06bacba
+Revoked the API key key_baeb34ac0349d06bacba.
+   (29 ms, exit 0)
 friend $ vx machine list
 error: the call does not prove who is calling
-   (9 ms, exit 6)
+   (10 ms, exit 6)
 cousin $ vx machine list
 error: the call does not prove who is calling
    (9 ms, exit 6)
 you $ vx machine list
 ID                        NAME      KIND  PHASE    CPUS  MEMORY   WORKER
-mch_da546ce0b535babf3b3b  website   oci   running  1     256 MiB  worker-0
-mch_5c12d91c315e9a6265d8  database  oci   running  1     256 MiB  worker-0
-mch_f4344e66e49cf7568e83  three     oci   running  1     512 MiB  worker-0
-mch_6dd29f0d8c4b2608fd36            oci   running  1     512 MiB  worker-0
-mch_c4826399315559268c73  theirs    oci   running  1     512 MiB  worker-0
+mch_6bd8cfe55663796578a1  website   oci   running  1     256 MiB  worker-0
+mch_40658e0e28d0e28bae6e  database  oci   running  1     256 MiB  worker-0
+mch_c676dfa1aa8d9ee12689  one       oci   running  1     512 MiB  worker-0
+mch_ee79aa6f733c49afcf38  two       oci   running  1     512 MiB  worker-0
+mch_65da674eeb7c574e04a8  theirs    oci   running  1     512 MiB  worker-0
    (0 ms, exit 0)
 ok: yours, with what they made: 5
 ok: yours alone: 2
 -- memory, processors and storage
 warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
-memory $ vx machine create dsk_83e1abad6dca9995142b --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name a
-          ID: mch_db46635aa2e173f22dd0
+memory $ vx machine create dsk_2a9b7f10bf365376ed84 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name a
+          ID: mch_324abca3a6180d7508bb
         Name: a
         Kind: oci
 Architecture: x86-64
        Phase: stopped → running
   Processors: 1 of at most 1
       Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_83e1abad6dca9995142b
-              eth0  net  net_c6772701044e526264d5  10.64.0.4  out: everything
+     Devices: boot  block  dsk_2a9b7f10bf365376ed84
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.4  out: everything
    (9 ms, exit 0)
-memory $ vx machine create dsk_71ab9aa7d38e8976a52c --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name b
-          ID: mch_86cd65d06d60f5978b24
+memory $ vx machine create dsk_89a54cfa095ae13b8cda --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name b
+          ID: mch_6201fb3662c903066261
         Name: b
         Kind: oci
 Architecture: x86-64
        Phase: stopped → running
   Processors: 1 of at most 1
       Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_71ab9aa7d38e8976a52c
-              eth0  net  net_c6772701044e526264d5  10.64.0.5  out: everything
-   (30 ms, exit 0)
-memory $ vx machine create dsk_1cee20b54a5fc53e74a1 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name c
-error: it would take the key, or one it was made with, past its limits
-   (20 ms, exit 5)
-ok: machines: 2
-warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
-processors $ vx machine create dsk_dd7fa45386edc72e5056 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name a
-          ID: mch_52e63ab4a804e5153c30
-        Name: a
-        Kind: oci
-Architecture: x86-64
-       Phase: stopped → running
-  Processors: 1 of at most 1
-      Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_dd7fa45386edc72e5056
-              eth0  net  net_c6772701044e526264d5  10.64.0.4  out: everything
-   (9 ms, exit 0)
-processors $ vx machine create dsk_ee55063d271456523848 --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name b
-          ID: mch_785edf87cfe15d923779
-        Name: b
-        Kind: oci
-Architecture: x86-64
-       Phase: stopped → running
-  Processors: 1 of at most 1
-      Memory: 512 MiB of at most 512 MiB
-     Devices: boot  block  dsk_ee55063d271456523848
-              eth0  net  net_c6772701044e526264d5  10.64.0.5  out: everything
+     Devices: boot  block  dsk_89a54cfa095ae13b8cda
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.5  out: everything
    (19 ms, exit 0)
-processors $ vx machine create dsk_e4f8f46b8940f6c861db --point pnt_fc450ed23513628322d7 --net eth0=net_c6772701044e526264d5 --name c
-error: it would take the key, or one it was made with, past its limits
-   (10 ms, exit 5)
-ok: machines: 2
-warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
-storage $ vx disk copy dsk_f1460c4431290ec4c702
+memory $ vx machine create dsk_78538122210189c6fa1e --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name c
 error: it would take the key, or one it was made with, past its limits
    (19 ms, exit 5)
+ok: machines: 2
+warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
+processors $ vx machine create dsk_ae842cf7a573eef3e9b8 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name a
+          ID: mch_a321bf7b122065df52f0
+        Name: a
+        Kind: oci
+Architecture: x86-64
+       Phase: stopped → running
+  Processors: 1 of at most 1
+      Memory: 512 MiB of at most 512 MiB
+     Devices: boot  block  dsk_ae842cf7a573eef3e9b8
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.4  out: everything
+   (9 ms, exit 0)
+processors $ vx machine create dsk_2ddda33029381e131d8c --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name b
+          ID: mch_5c1f4739e2ed84bc18cc
+        Name: b
+        Kind: oci
+Architecture: x86-64
+       Phase: stopped → running
+  Processors: 1 of at most 1
+      Memory: 512 MiB of at most 512 MiB
+     Devices: boot  block  dsk_2ddda33029381e131d8c
+              eth0  net  net_8aaec4759a4ea3bd8fa0  10.64.0.5  out: everything
+   (20 ms, exit 0)
+processors $ vx machine create dsk_aa86f62dc2daa4950b57 --point pnt_396050cf9d2fc92a3823 --net eth0=net_8aaec4759a4ea3bd8fa0 --name c
+error: it would take the key, or one it was made with, past its limits
+   (19 ms, exit 5)
+ok: machines: 2
+warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
+storage $ vx disk copy dsk_b8cfc90f97beb9fd0d90
+error: it would take the key, or one it was made with, past its limits
+   (20 ms, exit 5)
+real/share: held in each of 3 rounds

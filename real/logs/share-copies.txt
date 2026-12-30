@@ -1,0 +1,106 @@
+== copies, round 1
+friend $ vx machine exec mch_f8d1bd2ce2e2ed7afacd --no-terminal -- redis-cli set color blue
+OK
+   (9 ms, exit 0)
+in the machine # mfork 3
+original mch_66e47a3512f4ebcb027d mch_29ea2ff83655855a6da8 mch_f5e6d180b5503155dd48
+in the machine # mfork 1
+mfork: there are as many machines as its key, or one above it, may have
+friend $ vx machine exec mch_66e47a3512f4ebcb027d --no-terminal -- redis-cli get color
+blue
+   (40 ms, exit 0)
+friend $ vx machine exec mch_66e47a3512f4ebcb027d --no-terminal -- cat /tmp/first
+copy 0
+   (9 ms, exit 0)
+friend $ vx machine exec mch_29ea2ff83655855a6da8 --no-terminal -- redis-cli get color
+blue
+   (49 ms, exit 0)
+friend $ vx machine exec mch_29ea2ff83655855a6da8 --no-terminal -- cat /tmp/first
+copy 1
+   (9 ms, exit 0)
+friend $ vx machine exec mch_f5e6d180b5503155dd48 --no-terminal -- redis-cli get color
+blue
+   (39 ms, exit 0)
+friend $ vx machine exec mch_f5e6d180b5503155dd48 --no-terminal -- cat /tmp/first
+copy 2
+   (9 ms, exit 0)
+ok: copies: 3
+friend $ vx machine list
+ID                        NAME  KIND  PHASE    CPUS  MEMORY   WORKER
+mch_f8d1bd2ce2e2ed7afacd        oci   running  1     512 MiB
+mch_29ea2ff83655855a6da8        oci   running  1     512 MiB
+mch_66e47a3512f4ebcb027d        oci   running  1     512 MiB
+mch_f5e6d180b5503155dd48        oci   running  1     512 MiB
+   (0 ms, exit 0)
+ok: machines in all: 4
+== copies, round 2
+friend $ vx machine exec mch_9a4df5c9d6063431f5fd --no-terminal -- redis-cli set color blue
+OK
+   (19 ms, exit 0)
+in the machine # mfork 3
+original mch_d036a298ce08da606e67 mch_174492cf77b895a1b0a2 mch_c30c86641f557083ede4
+in the machine # mfork 1
+mfork: there are as many machines as its key, or one above it, may have
+friend $ vx machine exec mch_d036a298ce08da606e67 --no-terminal -- redis-cli get color
+blue
+   (60 ms, exit 0)
+friend $ vx machine exec mch_d036a298ce08da606e67 --no-terminal -- cat /tmp/first
+copy 0
+   (20 ms, exit 0)
+friend $ vx machine exec mch_174492cf77b895a1b0a2 --no-terminal -- redis-cli get color
+blue
+   (40 ms, exit 0)
+friend $ vx machine exec mch_174492cf77b895a1b0a2 --no-terminal -- cat /tmp/first
+copy 1
+   (9 ms, exit 0)
+friend $ vx machine exec mch_c30c86641f557083ede4 --no-terminal -- redis-cli get color
+blue
+   (50 ms, exit 0)
+friend $ vx machine exec mch_c30c86641f557083ede4 --no-terminal -- cat /tmp/first
+copy 2
+   (19 ms, exit 0)
+ok: copies: 3
+friend $ vx machine list
+ID                        NAME  KIND  PHASE    CPUS  MEMORY   WORKER
+mch_9a4df5c9d6063431f5fd        oci   running  1     512 MiB
+mch_c30c86641f557083ede4        oci   running  1     512 MiB
+mch_174492cf77b895a1b0a2        oci   running  1     512 MiB
+mch_d036a298ce08da606e67        oci   running  1     512 MiB
+   (9 ms, exit 0)
+ok: machines in all: 4
+== copies, round 3
+friend $ vx machine exec mch_80e0a81cc05dfa3645d7 --no-terminal -- redis-cli set color blue
+OK
+   (9 ms, exit 0)
+in the machine # mfork 3
+original mch_7bc7eb077f42a8ff61af mch_fe3be5f2610cfee52aac mch_6fb72cd9fb80edf16ee8
+in the machine # mfork 1
+mfork: there are as many machines as its key, or one above it, may have
+friend $ vx machine exec mch_7bc7eb077f42a8ff61af --no-terminal -- redis-cli get color
+blue
+   (39 ms, exit 0)
+friend $ vx machine exec mch_7bc7eb077f42a8ff61af --no-terminal -- cat /tmp/first
+copy 0
+   (9 ms, exit 0)
+friend $ vx machine exec mch_fe3be5f2610cfee52aac --no-terminal -- redis-cli get color
+blue
+   (39 ms, exit 0)
+friend $ vx machine exec mch_fe3be5f2610cfee52aac --no-terminal -- cat /tmp/first
+copy 1
+   (19 ms, exit 0)
+friend $ vx machine exec mch_6fb72cd9fb80edf16ee8 --no-terminal -- redis-cli get color
+blue
+   (39 ms, exit 0)
+friend $ vx machine exec mch_6fb72cd9fb80edf16ee8 --no-terminal -- cat /tmp/first
+copy 2
+   (10 ms, exit 0)
+ok: copies: 3
+friend $ vx machine list
+ID                        NAME  KIND  PHASE    CPUS  MEMORY   WORKER
+mch_80e0a81cc05dfa3645d7        oci   running  1     512 MiB
+mch_7bc7eb077f42a8ff61af        oci   running  1     512 MiB
+mch_fe3be5f2610cfee52aac        oci   running  1     512 MiB
+mch_6fb72cd9fb80edf16ee8        oci   running  1     512 MiB
+   (0 ms, exit 0)
+ok: machines in all: 4
+real/share: the copies held in each of 3 rounds
