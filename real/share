@@ -25,7 +25,7 @@ one() {
     told "$1" vx machine create "$disk" --point "$point" --net "eth0=$network" --name "$2"
 }
 key() { # key <flags>...: sets id and secret
-    made=$(vx key create "$@" --from-point "$point" --network "$network" --json)
+    made=$(vx key create "$@" --from-point "$point" --network "$network" --json) || return
     id=$(jq -r .key.id <<<"$made") secret=$(jq -r .secret <<<"$made")
 }
 
