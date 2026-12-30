@@ -7,18 +7,19 @@ programs=$1
 . "$(dirname "$0")/machines.sh"
 
 # told <who> <command>...: says and runs it, and how long it took; sets out and code
+bad=
 told() {
     local who=$1 from
     shift
     echo "$who \$ $*"
-    from=$(date +%s%3N) code=0
+    from=$(cut -d" " -f1 /proc/uptime) code=0
     out=$("$@" 2>&1) || code=$?
-    printf '%s\n   (%s ms, exit %s)\n' "$out" "$(($(date +%s%3N) - from))" "$code"
+    printf '%s\n   (%s ms, exit %s)\n' "$out" "$(awk -v from="$from" '{ printf "%d", ($1 - from) * 1000 }' /proc/uptime)" "$code"
 }
-ok() { [ "$code" = 0 ] || { echo "NOT AS EXPECTED: should have worked"; exit 1; }; }
-no() { [ "$code" != 0 ] && grep -qi -- "$1" <<<"$out" || { echo "NOT AS EXPECTED: should have been refused for $1"; exit 1; }; }
+ok() { [ "$code" = 0 ] || { echo "NOT AS EXPECTED: should have worked"; bad=1; }; }
+no() { [ "$code" != 0 ] && grep -qi -- "$1" <<<"$out" || { echo "NOT AS EXPECTED: should have been refused with \"$1\""; bad=1; }; }
 count() { vx machine list --json | ids mch | wc -l; }
-is() { [ "$2" = "$3" ] && echo "ok: $1: $2" || { echo "NOT AS EXPECTED: $1: $2, not $3"; exit 1; }; }
+is() { [ "$2" = "$3" ] && echo "ok: $1: $2" || { echo "NOT AS EXPECTED: $1: $2, not $3"; bad=1; }; }
 # one <who> <name>: a machine from the point; it needs a disk of its own first
 one() {
     disk=$(vx disk copy "$source" --name "$2" --json | jq -r .id) && vx disk wait "$disk" >/dev/null 2>&1
@@ -60,9 +61,9 @@ for round in $(seq "${ROUNDS:-3}"); do
     VIRTAX_API_KEY=$friend
     told friend vx machine list; ok
     is "machines the friend sees" "$(count)" 0
-    told friend vx machine stop "$mine"; no "no machine\|no such\|not"
+    told friend vx machine stop "$mine"; no "no such machine"
     for name in one two three; do one friend $name; ok; done
-    one friend four; no machines
+    one friend four; no 'past its limits'
     told friend vx machine list; ok
     is "machines the friend has" "$(count)" 3
     m=$(vx machine list --json | ids mch | head -1)
@@ -79,16 +80,16 @@ for round in $(seq "${ROUNDS:-3}"); do
     gone "$m"
 
     echo "-- passing on a part"
-    told friend vx key create --name too-much --machines 4 --memory 2G --storage 20G --from-point "$point" --network "$network"; no "higher\|limit"
+    told friend vx key create --name too-much --machines 4 --memory 2G --storage 20G --from-point "$point" --network "$network"; no limits
     key --name cousin --machines 1 --memory 512M --storage 40G
     cousin=$secret
     VIRTAX_API_KEY=$cousin
     is "machines the cousin sees" "$(count)" 0
     one cousin theirs; ok
-    one cousin another; no machines
+    one cousin another; no 'past its limits'
     VIRTAX_API_KEY=$friend
     is "it counts for the friend" "$(count)" 3
-    one friend four; no machines
+    one friend four; no 'past its limits'
 
     echo "-- taking it back"
     VIRTAX_API_KEY=$operator
@@ -112,7 +113,7 @@ for round in $(seq "${ROUNDS:-3}"); do
         key --name "${what%%:*}" ${what#*:}
         VIRTAX_API_KEY=$secret
         one "${what%%:*}" a; ok; one "${what%%:*}" b; ok
-        one "${what%%:*}" c; no "${what%%:*}\|cpu"
+        one "${what%%:*}" c; no 'past its limits'
         is "machines" "$(count)" 2
         for m in $(vx machine list --json | ids mch); do gone "$m"; done
         VIRTAX_API_KEY=$operator vx key revoke "$id" >/dev/null
@@ -120,7 +121,8 @@ for round in $(seq "${ROUNDS:-3}"); do
     VIRTAX_API_KEY=$operator
     key --name storage --machines 9 --cpus 9 --memory 8G --storage 1G
     VIRTAX_API_KEY=$secret
-    told storage vx disk copy "$source"; no storage
+    told storage vx disk copy "$source"; no 'past its limits'
     VIRTAX_API_KEY=$operator vx key revoke "$id" >/dev/null
 done
+[ -z "$bad" ] || exit 1
 echo "real/share: held in each of ${ROUNDS:-3} rounds"
