@@ -4,9 +4,11 @@
 
 https://github.com/user-attachments/assets/b7ca0370-614a-48a0-b4d9-bd091398509c
 
-## Why it matters
+## Why this helps virtax grow
 
-Your server probably has room to spare, but you won't share it when the only key opens everything. With a limited key you can let a friend try virtax on your server in a minute. They don't need their own server, and they can't touch your machines. So every server that runs virtax can bring in new people.
+Today, trying virtax means having your own server, or getting a key that opens everything on someone else's. With limited keys, anyone who runs virtax can let friends, students or clients in, and they can't touch anything else.
+
+Every key you share is someone new using virtax, and some of them will want it on their own server next.
 
 ## What this is
 
