@@ -2,7 +2,7 @@
 
 **Share your server without handing over the keys.**
 
-[![Watch the video, 48 seconds](limited-keys.png)](limited-keys.mp4)
+https://github.com/user-attachments/assets/b7ca0370-614a-48a0-b4d9-bd091398509c
 
 [Virtax](https://github.com/boxd-sh/virtax) runs virtual machines on your own server. Anyone with an API key can do everything you can: see your machines, delete them, fill up the server.
 
