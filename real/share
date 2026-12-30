@@ -24,6 +24,14 @@ one() {
     disk=$(vx disk copy "$source" --name "$2" --json | jq -r .id) && vx disk wait "$disk" >/dev/null 2>&1
     told "$1" vx machine create "$disk" --point "$point" --net "eth0=$network" --name "$2"
 }
+gone() {
+    for _ in $(seq 100); do
+        vx machine stop --force "$1" >/dev/null 2>&1 || true # not while it starts or is captured
+        vx machine remove "$1" >/dev/null 2>&1 && return
+        sleep 0.2
+    done
+    echo "NOT AS EXPECTED: $1 can't be removed"; return 1
+}
 key() { # key <flags>...: sets id and secret
     made=$(vx key create "$@" --from-point "$point" --network "$network" --json) || return
     id=$(jq -r .key.id <<<"$made") secret=$(jq -r .secret <<<"$made")
@@ -32,7 +40,7 @@ key() { # key <flags>...: sets id and secret
 template docker.io/library/ubuntu:24.04 512M "$programs/mfork"
 until key --name first --machines 1 2>/dev/null; do sleep 1; done # the rules are agreed on a little later
 vx key revoke "$id" >/dev/null
-vx machine stop --force "$template" >/dev/null; vx machine remove "$template" >/dev/null
+gone "$template"
 for mine in website:nginx:1.29-alpine database:redis:8-alpine; do
     disk=$(vx disk from-image "docker.io/library/${mine#*:}" --name "${mine%%:*}" --json | jq -r .id)
     vx disk wait "$disk" >/dev/null 2>&1
@@ -61,14 +69,14 @@ for round in $(seq "${ROUNDS:-3}"); do
     told friend vx machine exec "$m" --no-terminal -- uname -a; ok
 
     # Six at once for the one place that is free
-    vx machine stop --force "$m" >/dev/null; until vx machine remove "$m" >/dev/null 2>&1; do sleep 0.2; done
+    gone "$m"
     six=()
     for n in 1 2 3 4 5 6; do d=$(vx disk copy "$source" --json | jq -r .id); vx disk wait "$d" >/dev/null 2>&1; six+=("$d"); done
     for d in "${six[@]}"; do vx machine create "$d" --point "$point" --net "eth0=$network" >/dev/null 2>&1 & done
     wait
     is "after six at once for one place" "$(count)" 3
     m=$(vx machine list --json | ids mch | head -1)
-    vx machine stop --force "$m" >/dev/null; until vx machine remove "$m" >/dev/null 2>&1; do sleep 0.2; done
+    gone "$m"
 
     echo "-- passing on a part"
     told friend vx key create --name too-much --machines 4 --memory 2G --storage 20G --from-point "$point" --network "$network"; no "higher\|limit"
@@ -93,7 +101,7 @@ for round in $(seq "${ROUNDS:-3}"); do
     told you vx machine list; ok
     is "yours, with what they made" "$(count)" 5
     for m in $(vx machine list --json | jq -r '.. | objects | select(.id? // "" | startswith("mch_")) | select(.name != "website" and .name != "database") | .id' | sort -u); do
-        vx machine stop --force "$m" >/dev/null 2>&1; until vx machine remove "$m" >/dev/null 2>&1; do sleep 0.2; done
+        gone "$m"
     done
     is "yours alone" "$(count)" 2
 
@@ -106,7 +114,7 @@ for round in $(seq "${ROUNDS:-3}"); do
         one "${what%%:*}" a; ok; one "${what%%:*}" b; ok
         one "${what%%:*}" c; no "${what%%:*}\|cpu"
         is "machines" "$(count)" 2
-        for m in $(vx machine list --json | ids mch); do vx machine stop --force "$m" >/dev/null 2>&1; until vx machine remove "$m" >/dev/null 2>&1; do sleep 0.2; done; done
+        for m in $(vx machine list --json | ids mch); do gone "$m"; done
         VIRTAX_API_KEY=$operator vx key revoke "$id" >/dev/null
     done
     VIRTAX_API_KEY=$operator
