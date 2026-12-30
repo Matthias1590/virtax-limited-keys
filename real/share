@@ -67,6 +67,7 @@ for round in $(seq "${ROUNDS:-3}"); do
     told friend vx machine list; ok
     is "machines the friend has" "$(count)" 3
     m=$(vx machine list --json | ids mch | head -1)
+    running "$m"
     told friend vx machine exec "$m" --no-terminal -- uname -a; ok
 
     # Six at once for the one place that is free
