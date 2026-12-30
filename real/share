@@ -70,7 +70,64 @@ copies() {
     [ -z "$bad" ] || exit 1
     echo "real/share: the copies held in each of ${ROUNDS:-3} rounds"
 }
-[ "${PART:-}" != copies ] || { copies; exit; }
+# The video's story: a friend's shop copies itself, a cousin gets a part, all are held to the one limit, and the key goes.
+inside() { # inside <machine> <command>...: said as the machine would
+    local where=$1
+    shift
+    told "in $where" vx machine exec "$where" --no-terminal -- "$@"
+}
+asks() { # asks <machine> <n>: a program that stays in the machine asks for that many copies; sets out
+    vx machine exec "$1" --no-terminal -- sh -c "rm -f /tmp/done; setsid sh -c 'mfork $2 >/tmp/said 2>&1; echo >/tmp/done' >/dev/null 2>&1 </dev/null &"
+    for _ in $(seq 100); do vx machine exec "$1" --no-terminal -- test -e /tmp/done 2>/dev/null && break; sleep 0.1; done
+    echo "in $1 # mfork $2"
+    out=$(vx machine exec "$1" --no-terminal -- cat /tmp/said)
+    echo "$out"
+}
+story() {
+    local round friend cousin friends shop copy n
+    template docker.io/library/redis:8-alpine 512M "$programs/mfork"
+    until key --name first --machines 1 2>/dev/null; do sleep 1; done
+    vx key revoke "$id" >/dev/null
+    gone "$template"
+    for round in $(seq "${ROUNDS:-3}"); do
+        echo "== story, round $round"
+        key --name friend --machines 3 --memory 2G --storage 200G
+        friends=$id friend=$secret
+        VIRTAX_API_KEY=$friend
+        told friend vx machine list; ok
+        one friend shop; ok
+        shop=$(vx machine list --json | ids mch)
+        running "$shop"
+        vx machine exec "$shop" --no-terminal --input -- sh -c 'cat >/tmp/run-this && mv /tmp/run-this /run-this' <<<'exec redis-server --save "" --protected-mode no'
+        for _ in $(seq 50); do vx machine exec "$shop" --no-terminal -- redis-cli ping >/dev/null 2>&1 && break; sleep 0.2; done
+        vx machine exec "$shop" --no-terminal -- sh -c 'for i in $(seq 128); do echo "SET order:$i paid"; done | redis-cli --pipe' >/dev/null 2>&1
+        inside "$shop" redis-cli dbsize; [ "$out" = 128 ] || bad=1
+        asks "$shop" 1
+        copy=${out#original }
+        case $copy in mch_*) ;; *) echo "NOT AS EXPECTED: no copy"; bad=1 ;; esac
+        inside "$copy" redis-cli dbsize; [ "$out" = 128 ] || bad=1
+        inside "$copy" redis-cli del order:1; inside "$copy" redis-cli dbsize
+        inside "$shop" redis-cli dbsize; [ "$out" = 128 ] || bad=1
+        key --name cousin --machines 1 --memory 512M --storage 40G
+        cousin=$secret
+        VIRTAX_API_KEY=$cousin
+        one cousin theirs; ok
+        VIRTAX_API_KEY=$friend
+        asks "$shop" 1
+        grep -q "as many machines as its key" <<<"$out" || { echo "NOT AS EXPECTED: should have been refused"; bad=1; }
+        one friend four; no 'past its limits'
+        VIRTAX_API_KEY=$operator
+        told you vx key revoke "$friends"; ok
+        for who in friend cousin; do VIRTAX_API_KEY=${!who}; told $who vx machine list; no .; done
+        VIRTAX_API_KEY=$operator
+        told you vx machine list
+        is "machines left, which are yours now" "$(count)" 3
+        for n in $(vx machine list --json | ids mch); do gone "$n"; done
+    done
+    [ -z "$bad" ] || exit 1
+    echo "real/share: the story held in each of ${ROUNDS:-3} rounds"
+}
+case ${PART:-} in copies | story) "$PART"; exit ;; esac
 
 template docker.io/library/ubuntu:24.04 512M "$programs/mfork"
 until key --name first --machines 1 2>/dev/null; do sleep 1; done # the rules are agreed on a little later
