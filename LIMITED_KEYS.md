@@ -1,6 +1,6 @@
 # Limited keys
 
-Part of [mfork](README.md), a fork of [virtax](https://github.com/boxd-sh/virtax) 0.1.25: an API key that can be handed to a program you don't trust, such as an AI agent. In virtax a key can do everything its person can. A limited key can
+For [virtax](https://github.com/boxd-sh/virtax) 0.1.25 ([start here](README.md)): an API key that can be handed to someone, or to a program you don't trust, such as an AI agent. In virtax a key can do everything its person can. A limited key can
 
 - start machines only from the points you name, on the networks you name;
 - have at most so many machines, processors, memory and storage at once;

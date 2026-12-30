@@ -216,5 +216,6 @@ for round in $(seq "${ROUNDS:-3}"); do
     told storage vx disk copy "$source"; no 'past its limits'
     VIRTAX_API_KEY=$operator vx key revoke "$id" >/dev/null
 done
+away
 [ -z "$bad" ] || exit 1
 echo "real/share: held in each of ${ROUNDS:-3} rounds"

@@ -1,0 +1,199 @@
+== story, round 1
+warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
+friend $ vx machine list
+No machines.
+   (9 ms, exit 0)
+friend $ vx machine create dsk_44dab5ddcc208c15637c --point pnt_9052cec756ef30d18950 --net eth0=net_f7f57dedd42e28a5077d --name shop
+          ID: mch_35843327035cbb51b68c
+        Name: shop
+        Kind: oci
+Architecture: x86-64
+       Phase: stopped → running
+  Processors: 1 of at most 1
+      Memory: 512 MiB of at most 512 MiB
+     Devices: boot  block  dsk_44dab5ddcc208c15637c
+              eth0  net  net_f7f57dedd42e28a5077d  10.64.0.2  out: everything
+   (9 ms, exit 0)
+in mch_35843327035cbb51b68c $ vx machine exec mch_35843327035cbb51b68c --no-terminal -- redis-cli dbsize
+128
+   (10 ms, exit 0)
+in mch_35843327035cbb51b68c # mfork 1
+original mch_0e985e39bb746b9d7a6d
+in mch_0e985e39bb746b9d7a6d $ vx machine exec mch_0e985e39bb746b9d7a6d --no-terminal -- redis-cli dbsize
+128
+   (69 ms, exit 0)
+in mch_0e985e39bb746b9d7a6d $ vx machine exec mch_0e985e39bb746b9d7a6d --no-terminal -- redis-cli del order:1
+1
+   (19 ms, exit 0)
+in mch_0e985e39bb746b9d7a6d $ vx machine exec mch_0e985e39bb746b9d7a6d --no-terminal -- redis-cli dbsize
+127
+   (9 ms, exit 0)
+in mch_35843327035cbb51b68c $ vx machine exec mch_35843327035cbb51b68c --no-terminal -- redis-cli dbsize
+128
+   (29 ms, exit 0)
+warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
+cousin $ vx machine create dsk_a4460644acf931d05732 --point pnt_9052cec756ef30d18950 --net eth0=net_f7f57dedd42e28a5077d --name theirs
+          ID: mch_9542e984c1a898102889
+        Name: theirs
+        Kind: oci
+Architecture: x86-64
+       Phase: stopped → running
+  Processors: 1 of at most 1
+      Memory: 512 MiB of at most 512 MiB
+     Devices: boot  block  dsk_a4460644acf931d05732
+              eth0  net  net_f7f57dedd42e28a5077d  10.64.0.4  out: everything
+   (9 ms, exit 0)
+in mch_35843327035cbb51b68c # mfork 1
+mfork: there are as many machines as its key, or one above it, may have
+friend $ vx machine create dsk_9a3af7ed490e78b01c4c --point pnt_9052cec756ef30d18950 --net eth0=net_f7f57dedd42e28a5077d --name four
+error: it would take the key, or one it was made with, past its limits
+   (10 ms, exit 5)
+you $ vx key revoke key_d8b75aedde55b17f2aaf
+Revoked the API key key_d8b75aedde55b17f2aaf.
+   (9 ms, exit 0)
+friend $ vx machine list
+error: the call does not prove who is calling
+   (9 ms, exit 6)
+cousin $ vx machine list
+error: the call does not prove who is calling
+   (9 ms, exit 6)
+you $ vx machine list
+ID                        NAME    KIND  PHASE    CPUS  MEMORY   WORKER
+mch_35843327035cbb51b68c  shop    oci   running  1     512 MiB  worker-0
+mch_0e985e39bb746b9d7a6d          oci   running  1     512 MiB  worker-0
+mch_9542e984c1a898102889  theirs  oci   running  1     512 MiB  worker-0
+   (0 ms, exit 0)
+ok: machines left, which are yours now: 3
+== story, round 2
+warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
+friend $ vx machine list
+No machines.
+   (0 ms, exit 0)
+friend $ vx machine create dsk_6c3255be87a80c847cdc --point pnt_9052cec756ef30d18950 --net eth0=net_f7f57dedd42e28a5077d --name shop
+          ID: mch_679f5d680545c0ed5934
+        Name: shop
+        Kind: oci
+Architecture: x86-64
+       Phase: stopped → running
+  Processors: 1 of at most 1
+      Memory: 512 MiB of at most 512 MiB
+     Devices: boot  block  dsk_6c3255be87a80c847cdc
+              eth0  net  net_f7f57dedd42e28a5077d  10.64.0.2  out: everything
+   (9 ms, exit 0)
+in mch_679f5d680545c0ed5934 $ vx machine exec mch_679f5d680545c0ed5934 --no-terminal -- redis-cli dbsize
+128
+   (10 ms, exit 0)
+in mch_679f5d680545c0ed5934 # mfork 1
+original mch_a2a631f4a058b115ad63
+in mch_a2a631f4a058b115ad63 $ vx machine exec mch_a2a631f4a058b115ad63 --no-terminal -- redis-cli dbsize
+128
+   (110 ms, exit 0)
+in mch_a2a631f4a058b115ad63 $ vx machine exec mch_a2a631f4a058b115ad63 --no-terminal -- redis-cli del order:1
+1
+   (30 ms, exit 0)
+in mch_a2a631f4a058b115ad63 $ vx machine exec mch_a2a631f4a058b115ad63 --no-terminal -- redis-cli dbsize
+127
+   (9 ms, exit 0)
+in mch_679f5d680545c0ed5934 $ vx machine exec mch_679f5d680545c0ed5934 --no-terminal -- redis-cli dbsize
+128
+   (19 ms, exit 0)
+warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
+cousin $ vx machine create dsk_4d10dfcb8658bd7e338a --point pnt_9052cec756ef30d18950 --net eth0=net_f7f57dedd42e28a5077d --name theirs
+          ID: mch_4c39a26b02e6a22a2d82
+        Name: theirs
+        Kind: oci
+Architecture: x86-64
+       Phase: stopped → running
+  Processors: 1 of at most 1
+      Memory: 512 MiB of at most 512 MiB
+     Devices: boot  block  dsk_4d10dfcb8658bd7e338a
+              eth0  net  net_f7f57dedd42e28a5077d  10.64.0.4  out: everything
+   (9 ms, exit 0)
+in mch_679f5d680545c0ed5934 # mfork 1
+mfork: there are as many machines as its key, or one above it, may have
+friend $ vx machine create dsk_40ec5bbb39b0470dd749 --point pnt_9052cec756ef30d18950 --net eth0=net_f7f57dedd42e28a5077d --name four
+error: it would take the key, or one it was made with, past its limits
+   (0 ms, exit 5)
+you $ vx key revoke key_8d1f6b6625717cd62583
+Revoked the API key key_8d1f6b6625717cd62583.
+   (9 ms, exit 0)
+friend $ vx machine list
+error: the call does not prove who is calling
+   (0 ms, exit 6)
+cousin $ vx machine list
+error: the call does not prove who is calling
+   (0 ms, exit 6)
+you $ vx machine list
+ID                        NAME    KIND  PHASE    CPUS  MEMORY   WORKER
+mch_679f5d680545c0ed5934  shop    oci   running  1     512 MiB  worker-0
+mch_a2a631f4a058b115ad63          oci   running  1     512 MiB  worker-0
+mch_4c39a26b02e6a22a2d82  theirs  oci   running  1     512 MiB  worker-0
+   (0 ms, exit 0)
+ok: machines left, which are yours now: 3
+== story, round 3
+warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
+friend $ vx machine list
+No machines.
+   (0 ms, exit 0)
+friend $ vx machine create dsk_960700ef642f5bbadb08 --point pnt_9052cec756ef30d18950 --net eth0=net_f7f57dedd42e28a5077d --name shop
+          ID: mch_5e4abc029a3a5614d248
+        Name: shop
+        Kind: oci
+Architecture: x86-64
+       Phase: stopped → running
+  Processors: 1 of at most 1
+      Memory: 512 MiB of at most 512 MiB
+     Devices: boot  block  dsk_960700ef642f5bbadb08
+              eth0  net  net_f7f57dedd42e28a5077d  10.64.0.2  out: everything
+   (9 ms, exit 0)
+in mch_5e4abc029a3a5614d248 $ vx machine exec mch_5e4abc029a3a5614d248 --no-terminal -- redis-cli dbsize
+128
+   (9 ms, exit 0)
+in mch_5e4abc029a3a5614d248 # mfork 1
+original mch_2bf89a6958d37fb95818
+in mch_2bf89a6958d37fb95818 $ vx machine exec mch_2bf89a6958d37fb95818 --no-terminal -- redis-cli dbsize
+128
+   (40 ms, exit 0)
+in mch_2bf89a6958d37fb95818 $ vx machine exec mch_2bf89a6958d37fb95818 --no-terminal -- redis-cli del order:1
+1
+   (9 ms, exit 0)
+in mch_2bf89a6958d37fb95818 $ vx machine exec mch_2bf89a6958d37fb95818 --no-terminal -- redis-cli dbsize
+127
+   (9 ms, exit 0)
+in mch_5e4abc029a3a5614d248 $ vx machine exec mch_5e4abc029a3a5614d248 --no-terminal -- redis-cli dbsize
+128
+   (30 ms, exit 0)
+warning: the secret is shown this once and cannot be got again; give it to the program as VIRTAX_API_KEY
+cousin $ vx machine create dsk_a036a54ebd3b7230c5bc --point pnt_9052cec756ef30d18950 --net eth0=net_f7f57dedd42e28a5077d --name theirs
+          ID: mch_e0455fbe039ecb124b86
+        Name: theirs
+        Kind: oci
+Architecture: x86-64
+       Phase: stopped → running
+  Processors: 1 of at most 1
+      Memory: 512 MiB of at most 512 MiB
+     Devices: boot  block  dsk_a036a54ebd3b7230c5bc
+              eth0  net  net_f7f57dedd42e28a5077d  10.64.0.4  out: everything
+   (9 ms, exit 0)
+in mch_5e4abc029a3a5614d248 # mfork 1
+mfork: there are as many machines as its key, or one above it, may have
+friend $ vx machine create dsk_5e0c34cd8b09f1865572 --point pnt_9052cec756ef30d18950 --net eth0=net_f7f57dedd42e28a5077d --name four
+error: it would take the key, or one it was made with, past its limits
+   (10 ms, exit 5)
+you $ vx key revoke key_d67c9a43223e16503d0d
+Revoked the API key key_d67c9a43223e16503d0d.
+   (0 ms, exit 0)
+friend $ vx machine list
+error: the call does not prove who is calling
+   (0 ms, exit 6)
+cousin $ vx machine list
+error: the call does not prove who is calling
+   (9 ms, exit 6)
+you $ vx machine list
+ID                        NAME    KIND  PHASE    CPUS  MEMORY   WORKER
+mch_5e4abc029a3a5614d248  shop    oci   running  1     512 MiB  worker-0
+mch_2bf89a6958d37fb95818          oci   running  1     512 MiB  worker-0
+mch_e0455fbe039ecb124b86  theirs  oci   running  1     512 MiB  worker-0
+   (9 ms, exit 0)
+ok: machines left, which are yours now: 3
+real/share: the story held in each of 3 rounds

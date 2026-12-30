@@ -43,6 +43,7 @@ jobs:
       - run: MFORKD=ours/mforkd real/up ours
         env: { POOL: 24GiB }
       - run: |
+          real/share ours
           real/demo ours | tee said
           grep -v '^@\|^[├└│ ]*mch_.*  ' said >>"$GITHUB_STEP_SUMMARY"
       - if: failure()
