@@ -14,6 +14,10 @@ vx key create --from-point agent-template --machines 5 --cpus 10 --memory 20GiB 
 
 With that key an agent forks the template, runs commands in its forks, captures them, forks those, and hands a narrower key to an agent of its own. When you revoke the key, its open commands and tunnels end as soon as the control node they go through applies the revocation, and every key made under it goes too. Its machines stay, and are yours.
 
+## Elsewhere
+
+Sharing a host by limits is well known. [Incus](https://linuxcontainers.org/incus/docs/main/reference/projects/) has projects with a limit on instances, processors, memory and disk, and can hold a user to some of them. [OpenStack](https://docs.openstack.org/keystone/latest/admin/unified-limits.html) has limits for each project, and for a parent with its children, two levels deep. Virtax 0.1.25 has neither. Here the limits are on the key itself, whoever holds a key can make narrower ones without asking the operator, at any depth, and all count for each key above.
+
 ## Where it is decided
 
 Not at the door. A virtax cluster agrees on every change and each node applies the changes in the same order. A change asked for with a limited key travels as `ByKey { key, at, change }` and is judged at that moment, on every node, against the state it is applied to ([`limited.rs`](cluster/src/apply/limited.rs)). Two things follow:
