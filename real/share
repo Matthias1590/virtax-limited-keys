@@ -38,6 +38,40 @@ key() { # key <flags>...: sets id and secret
     id=$(jq -r .key.id <<<"$made") secret=$(jq -r .secret <<<"$made")
 }
 
+# A machine of the friend's copies itself, with the database that runs in it, and the copies count for the key.
+copies() {
+    local round n copy
+    template docker.io/library/redis:8-alpine 512M "$programs/mfork"
+    for round in $(seq "${ROUNDS:-3}"); do
+        echo "== copies, round $round"
+        most=4
+        begin 'exec redis-server --save "" --protected-mode no' 512
+        for _ in $(seq 50); do vx machine exec "$machine" --no-terminal -- redis-cli ping >/dev/null 2>&1 && break; sleep 0.2; done
+        told friend vx machine exec "$machine" --no-terminal -- redis-cli set color blue; ok
+        # A command run from outside ends in the copies; this one stays, as a program in the machine would.
+        vx machine exec "$machine" --no-terminal -- sh -c 'setsid sh -c "mfork 3 >/tmp/first 2>&1; mfork 1 >/tmp/second 2>&1" >/dev/null 2>&1 </dev/null &'
+        for _ in $(seq 100); do vx machine exec "$machine" --no-terminal -- test -s /tmp/second 2>/dev/null && break; sleep 0.2; done
+        echo "in the machine # mfork 3"; out=$(vx machine exec "$machine" --no-terminal -- cat /tmp/first); echo "$out"
+        echo "in the machine # mfork 1"; vx machine exec "$machine" --no-terminal -- cat /tmp/second
+        n=0
+        for copy in ${out#original}; do
+            running "$copy" || true
+            told friend vx machine exec "$copy" --no-terminal -- redis-cli get color; ok; [ "$out" = blue ] || bad=1
+            told friend vx machine exec "$copy" --no-terminal -- cat /tmp/first
+            n=$((n + 1))
+        done
+        is "copies" "$n" 3
+        told friend vx machine list; ok
+        is "machines in all" "$(count)" 4
+        VIRTAX_API_KEY=$operator vx key revoke "$key" >/dev/null
+        VIRTAX_API_KEY=$operator
+        for n in $(vx machine list --json | ids mch); do [ "$n" = "$template" ] || gone "$n"; done
+    done
+    [ -z "$bad" ] || exit 1
+    echo "real/share: the copies held in each of ${ROUNDS:-3} rounds"
+}
+[ "${PART:-}" != copies ] || { copies; exit; }
+
 template docker.io/library/ubuntu:24.04 512M "$programs/mfork"
 until key --name first --machines 1 2>/dev/null; do sleep 1; done # the rules are agreed on a little later
 vx key revoke "$id" >/dev/null
