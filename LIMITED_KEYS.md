@@ -51,4 +51,6 @@ The last one runs on a GitHub runner, which has KVM: [`real/up`](real/up) instal
 
 On 28 December 2026 all of ten rounds in a row held. In each round 1,503 calls with others' ids told and changed nothing of theirs, one of six machines asked for at once was let in where the limit left room for one, and a running command was cut 2 to 4 ms after its key was revoked. Most of the 1,503 name a method and an id and nothing more; about 160 are whole requests.
 
-Not tried on real machines: named networks, keys under keys, a key's own end, starting from a key's own point, and the limits on processors, memory and storage. The tests above cover those without machines.
+On 30 December 2026 a server was shared with a friend by such a key ([`real/share`](real/share)), three times over: the friend saw no machine but their own, made three where the key allowed three and was refused the fourth, and of six asked for at once for one place one was let in. They could pass on a part and no more than they had, and what the other made counted for both. The limits on memory, processors and storage each refused the first thing past them. When the key was revoked neither key worked any more, and their machines were still there.
+
+Not tried on real machines: a key's own end, and starting from a key's own point. The tests above cover those without machines.
