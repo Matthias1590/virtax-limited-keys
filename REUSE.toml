@@ -34,6 +34,7 @@ path = [
   "README.md",
   "MFORK.md",
   "limited-keys.mp4",
+  "limited-keys.png",
   "CONTRIBUTING.md",
   ".github/pull_request_template.md",
 ]

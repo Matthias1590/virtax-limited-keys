@@ -1,6 +1,8 @@
 # Limited keys for virtax
 
-Share your server without handing over the keys. [See it in 48 seconds](limited-keys.mp4).
+Share your server without handing over the keys.
+
+[![Watch the video, 48 seconds](limited-keys.png)](limited-keys.mp4)
 
 In [virtax](https://github.com/boxd-sh/virtax) an API key can do everything its person can, in 0.1.27 too. This fork of 0.1.25 ([its own README](VIRTAX.md)) adds keys that can't: you say how many machines, how many processors, how much memory and storage, and give the key to a friend, a student, a client or a program.
 
